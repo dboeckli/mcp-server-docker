@@ -30,7 +30,11 @@ from pydantic import BaseModel, Field
 
 from mcp_server_docker._version import __version__
 from mcp_server_docker.output_schemas import docker_to_dict
-from mcp_server_docker.redaction import redact_env, redact_error
+from mcp_server_docker.redaction import (
+    redact_compose_config,
+    redact_env,
+    redact_error,
+)
 from mcp_server_docker.settings import ServerSettings, is_tool_enabled
 
 
@@ -272,7 +276,7 @@ def _parse_json_stream(output: str) -> list[dict[str, Any]]:
         return [data]
     if isinstance(data, list) and all(isinstance(item, dict) for item in data):
         return data
-    raise RuntimeError("unexpected buildx JSON output")
+    raise RuntimeError("unexpected JSON output")
 
 
 _DU_FIELDS = ("shared", "private", "reclaimable", "total")
@@ -471,6 +475,90 @@ The following are guidelines for you to follow when interacting with Docker Tool
 - Always prefer `docker_run_container` for starting a container, instead of `docker_create_container`+`docker_start_container`.
 - Always prefer `docker_recreate_container` for updating a container, instead of `docker_stop_container`+`docker_remove_container`+`docker_run_container`.
 """
+
+
+def _compose_args(
+    files: list[str] | None,
+    project: str | None,
+    *subcommand: str,
+) -> list[str]:
+    args = ["compose"]
+    for file in files or []:
+        args += ["-f", file]
+    if project is not None:
+        args += ["-p", project]
+    return [*args, *subcommand]
+
+
+@tool(
+    description="List containers in a Docker Compose project",
+    annotations=ToolAnnotations(
+        read_only_hint=True, idempotent_hint=True, open_world_hint=False
+    ),
+)
+def docker_compose_ps(
+    files: Annotated[
+        list[str] | None, Field(description="Compose file paths (host paths)")
+    ] = None,
+    project: Annotated[str | None, Field(description="Compose project name")] = None,
+    all: Annotated[
+        bool, Field(description="Show all containers, including stopped ones")
+    ] = False,
+) -> list[dict[str, Any]]:
+    args = _compose_args(files, project, "ps", "--format", "json")
+    if all:
+        args.append("--all")
+    return _parse_json_stream(_run_docker(*args))
+
+
+@tool(
+    description=(
+        "Show the resolved Docker Compose configuration with environment and "
+        "build-arg values redacted"
+    ),
+    annotations=ToolAnnotations(
+        read_only_hint=True, idempotent_hint=True, open_world_hint=False
+    ),
+)
+def docker_compose_config(
+    files: Annotated[
+        list[str] | None, Field(description="Compose file paths (host paths)")
+    ] = None,
+    project: Annotated[str | None, Field(description="Compose project name")] = None,
+) -> dict[str, Any]:
+    output = _run_docker(*_compose_args(files, project, "config", "--format", "json"))
+    try:
+        payload = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("docker compose config returned invalid JSON") from exc
+    if not isinstance(payload, dict):
+        raise TypeError("docker compose config returned unexpected JSON")
+    return redact_compose_config(payload)
+
+
+@tool(
+    description="Fetch logs for a Docker Compose project",
+    annotations=ToolAnnotations(
+        read_only_hint=True, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_compose_logs(
+    project: Annotated[str, Field(description="Compose project name")],
+    files: Annotated[
+        list[str] | None, Field(description="Compose file paths (host paths)")
+    ] = None,
+    services: Annotated[
+        list[str] | None, Field(description="Services to include")
+    ] = None,
+    tail: Annotated[
+        int, Field(description="Number of lines to show from the end")
+    ] = 100,
+) -> dict[str, Any]:
+    args = _compose_args(
+        files, project, "logs", "--no-color", "--tail", str(tail), *(services or [])
+    )
+    output = _run_docker(*args)
+    return _bounded_log_output(output.encode(_CLI_ENCODING, errors="replace"))
 
 
 @app.resource(

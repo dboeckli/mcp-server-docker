@@ -996,6 +996,181 @@ async def test_buildx_build_reports_missing_build_ref(server, docker_cli):
 
 
 @pytest.mark.anyio
+async def test_compose_ps_parses_json_lines_and_passes_flags(server, docker_cli):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(
+            FakeProcess(stdout='{"Name": "web"}\n{"Name": "db"}\n')
+        )
+        result = await client.call_tool("docker_compose_ps", {})
+        assert result.structured_content == {
+            "result": [{"Name": "web"}, {"Name": "db"}]
+        }
+        assert docker_cli.calls[-1][1:] == ["compose", "ps", "--format", "json"]
+
+        docker_cli.responses.append(FakeProcess(stdout=""))
+        result = await client.call_tool("docker_compose_ps", {"all": True})
+        assert result.structured_content == {"result": []}
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "ps",
+            "--format",
+            "json",
+            "--all",
+        ]
+
+        docker_cli.responses.append(FakeProcess(stdout='[{"Name": "web"}]'))
+        result = await client.call_tool(
+            "docker_compose_ps",
+            {"files": ["a.yml", "b.yml"], "project": "demo", "all": True},
+        )
+        assert result.structured_content == {"result": [{"Name": "web"}]}
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "-f",
+            "a.yml",
+            "-f",
+            "b.yml",
+            "-p",
+            "demo",
+            "ps",
+            "--format",
+            "json",
+            "--all",
+        ]
+
+        docker_cli.responses.append(
+            FakeProcess(
+                stderr="no configuration file provided: not found\n", returncode=1
+            )
+        )
+        result = await client.call_tool("docker_compose_ps", {})
+        assert result.is_error
+        assert "no configuration file provided: not found" in result.content[0].text
+
+
+@pytest.mark.anyio
+async def test_compose_config_redacts_environment_and_build_args(server, docker_cli):
+    config = {
+        "name": "demo",
+        "services": {
+            "app": {
+                "image": "alpine",
+                "environment": {"SECRET": "abc", "EMPTY": None},
+                "build": {"args": {"BUILD_TOKEN": "xyz"}},
+            },
+            "worker": {
+                "environment": ["TOKEN=a=b"],
+                "build": {"args": ["ARG_ONE=1"]},
+            },
+        },
+    }
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(FakeProcess(stdout=json.dumps(config)))
+        result = await client.call_tool(
+            "docker_compose_config",
+            {"files": ["compose.yml"], "project": "demo"},
+        )
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "-f",
+            "compose.yml",
+            "-p",
+            "demo",
+            "config",
+            "--format",
+            "json",
+        ]
+        assert result.structured_content == {
+            "name": "demo",
+            "services": {
+                "app": {
+                    "image": "alpine",
+                    "environment": {"SECRET": "<redacted>", "EMPTY": None},
+                    "build": {"args": {"BUILD_TOKEN": "<redacted>"}},
+                },
+                "worker": {
+                    "environment": ["TOKEN=<redacted>"],
+                    "build": {"args": ["ARG_ONE=<redacted>"]},
+                },
+            },
+        }
+
+
+@pytest.mark.anyio
+async def test_compose_config_surfaces_cli_error_unchanged(server, docker_cli):
+    docker_cli.responses.append(
+        FakeProcess(stderr="no configuration file provided: not found\n", returncode=1)
+    )
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_compose_config", {})
+    assert result.is_error
+    assert "no configuration file provided: not found" in result.content[0].text
+
+
+@pytest.mark.parametrize("stdout", ["", "not json", "[]"])
+@pytest.mark.anyio
+async def test_compose_config_reports_invalid_json(server, docker_cli, stdout):
+    docker_cli.responses.append(FakeProcess(stdout=stdout))
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_compose_config", {})
+    assert result.is_error
+    assert "docker compose config returned" in result.content[0].text
+    assert "JSON" in result.content[0].text
+
+
+@pytest.mark.anyio
+async def test_compose_logs_passes_options_and_bounds_output(server, docker_cli):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(FakeProcess(stdout="web-1 | hello\n"))
+        result = await client.call_tool(
+            "docker_compose_logs",
+            {
+                "project": "demo",
+                "files": ["compose.yml"],
+                "services": ["web", "db"],
+                "tail": 20,
+            },
+        )
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "-f",
+            "compose.yml",
+            "-p",
+            "demo",
+            "logs",
+            "--no-color",
+            "--tail",
+            "20",
+            "web",
+            "db",
+        ]
+        assert result.structured_content == {
+            "logs": ["web-1 | hello", ""],
+            "truncated": False,
+            "bytes": len("web-1 | hello\n"),
+        }
+
+        large = "HEAD\n" + "x" * (20 * 1024 + 5) + "TAIL"
+        docker_cli.responses.append(FakeProcess(stdout=large))
+        result = await client.call_tool("docker_compose_logs", {"project": "demo"})
+        payload = result.structured_content
+        assert payload["truncated"] is True
+        assert payload["bytes"] == len(large)
+        joined = "\n".join(payload["logs"])
+        assert "HEAD" not in joined
+        assert joined.endswith("TAIL")
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "-p",
+            "demo",
+            "logs",
+            "--no-color",
+            "--tail",
+            "100",
+        ]
+
+
+@pytest.mark.anyio
 async def test_image_inspect_redacts_env_and_image_history_returns_layers(
     server, docker_client
 ):
@@ -1296,7 +1471,18 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 44
+        assert len(tools.tools) == 47
+        for name in ("docker_compose_ps", "docker_compose_config"):
+            compose_tool = next(tool for tool in tools.tools if tool.name == name)
+            assert compose_tool.annotations.read_only_hint
+            assert compose_tool.annotations.idempotent_hint
+            assert compose_tool.annotations.open_world_hint is False
+        compose_logs_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_compose_logs"
+        )
+        assert compose_logs_tool.annotations.read_only_hint
+        assert compose_logs_tool.annotations.idempotent_hint is False
+        assert compose_logs_tool.annotations.open_world_hint is False
         buildx_list_tool = next(
             tool for tool in tools.tools if tool.name == "docker_buildx_list"
         )
@@ -1818,9 +2004,10 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 44
+    assert len(tools.tools) == 47
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
+    assert "docker_compose_ps" in {tool.name for tool in tools.tools}
 
 
 @pytest.mark.anyio
@@ -1837,7 +2024,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         blocked = await client.call_tool("docker_create_container", {"image": "alpine"})
 
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 23
+    assert len(names) == 26
     assert all(tool.annotations.read_only_hint for tool in tools.tools)
     assert "docker_create_container" not in names
     assert {
@@ -1845,6 +2032,9 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_volume_inspect",
         "docker_container_health",
         "docker_events_list",
+        "docker_compose_ps",
+        "docker_compose_config",
+        "docker_compose_logs",
     } <= names
     assert "docker_buildx_du" in names
     assert "docker_container_stats" in names
@@ -1874,9 +2064,10 @@ async def test_production_stdio_read_only_cli_flag():
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 23
+    assert len(names) == 26
     assert "docker_remove_container" not in names
     assert "docker_container_stats" in names
+    assert "docker_compose_ps" in names
 
 
 @pytest.mark.anyio
@@ -1891,8 +2082,9 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 33
+    assert len(names) == 36
     assert "docker_container_exec" in names
+    assert "docker_compose_ps" in names
     assert {
         "docker_remove_container",
         "docker_remove_image",

@@ -46,6 +46,7 @@ run it from agent sandboxes and day-to-day LLM clients. It is based on upstream
 The differences that matter in practice:
 
 - **Buildx tooling:** builders, build history, cache usage, inspection and build logs.
+- **Read-only Compose tools:** project status, resolved redacted config and logs.
 - **Bounded, LLM-friendly output:** compact `summary` listings plus capped log
   and attached-run output with `truncated`/`bytes` metadata.
 - **More read-only tools:** container health, processes, stats, events, disk
@@ -81,6 +82,8 @@ monitor and [CHANGELOG.md](CHANGELOG.md) for release history.
 
 - Buildx tools: `docker_buildx_list`, `docker_buildx_history`, and
   `docker_buildx_logs`
+- Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
+  `docker_compose_logs`
 - Clear tool error messages, including Docker and Buildx failures
 - A published container image: `ghcr.io/dboeckli/mcp-server-docker`
 - A published PyPI package: `mcp-server-docker-dboeckli`
@@ -417,6 +420,34 @@ failing builder yields an `error` entry while the remaining builders are still
 pruned. It is destructive, so it is absent under `--disable-destructive` and
 `--read-only`.
 
+### Compose
+
+- `docker_compose_ps`
+- `docker_compose_config`
+- `docker_compose_logs`
+
+These tools inspect a Docker Compose project through the `docker compose`
+plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
+and/or `project` (`-p`); with neither, Compose falls back to the server's
+working directory. `docker_compose_ps` maps `all=true` to `ps --all` and
+`docker_compose_logs` accepts `services` and `tail` (default 100). Logs use the
+same `{logs, truncated, bytes}` shape as `docker_fetch_container_logs` and are
+bounded to the last 20 KiB.
+
+`docker_compose_config` returns the resolved `config --format json` document
+with `services.*.environment` and `services.*.build.args` values replaced by
+`<redacted>` (both mapping and list forms; `null` values stay `null`). Other
+fields such as labels, commands and top-level `x-*` extensions are returned as
+Compose resolves them. Compose CLI errors such as a missing configuration file
+are returned unchanged; an empty or non-object JSON response becomes a clear
+tool error.
+
+Like the Buildx tools, these tools invoke the `docker` CLI and need the Compose
+plugin available on `PATH`; the container image built from this repository does
+not include the Docker CLI. Paths in `files` are host paths resolved by the
+server process, so a sandboxed server may not be able to reach the Compose
+files on the host.
+
 ### System
 
 - `docker_system_df`
@@ -523,9 +554,9 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 44 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 33 |
-| Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 23 |
+| Default | – | 47 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 36 |
+| Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the eleven tools annotated with
   `destructiveHint=true` (`docker_remove_container`, `docker_remove_image`,
@@ -538,8 +569,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
   `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are accepted as synonyms.
 - **Read-only** exposes only tools annotated with `readOnlyHint=true`: all
   `docker_list_*`, log, stats, inspect, `docker_container_health`,
-  `docker_events_list`, `docker_status`, disk usage and the Buildx inspection
-  tools.
+  `docker_events_list`, `docker_status`, disk usage, the Compose inspection
+  tools and the Buildx inspection tools.
 - Read-only is the stricter mode and wins when both are set.
 - The container log/stats resources and the `docker_compose` prompt stay
   available in every mode.
@@ -660,7 +691,7 @@ CI also writes `target/reports/coverage.xml` and `target/reports/junit.xml`
 and runs SonarCloud analysis when the `SONAR_TOKEN` repository secret is
 configured.
 
-Run the Docker integration tests (requires Docker and Buildx):
+Run the Docker integration tests (requires Docker, Buildx and the Compose plugin):
 
 ```bash
 uv run pytest -o addopts= -m integration
