@@ -1571,17 +1571,13 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
             "docker_system_prune",
             "docker_buildx_prune",
             "docker_buildx_build",
+            "docker_build_image",
+            "docker_container_exec",
         ):
-            prune_tool = next(tool for tool in tools.tools if tool.name == name)
-            assert prune_tool.annotations.destructive_hint
-            assert not prune_tool.annotations.read_only_hint
-            assert prune_tool.annotations.open_world_hint is False
-        exec_tool = next(
-            tool for tool in tools.tools if tool.name == "docker_container_exec"
-        )
-        assert not exec_tool.annotations.read_only_hint
-        assert exec_tool.annotations.destructive_hint is False
-        assert exec_tool.annotations.open_world_hint is False
+            destructive_tool = next(tool for tool in tools.tools if tool.name == name)
+            assert destructive_tool.annotations.destructive_hint
+            assert not destructive_tool.annotations.read_only_hint
+            assert destructive_tool.annotations.open_world_hint is False
         for name in ("docker_version", "docker_system_info", "docker_status"):
             tool = next(tool for tool in tools.tools if tool.name == name)
             assert tool.annotations.read_only_hint
@@ -2138,6 +2134,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
+        "docker_build_image",
         "docker_container_exec",
     }.isdisjoint(names)
     assert {template.uri_template for template in templates.resource_templates} == {
@@ -2175,8 +2172,7 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 36
-    assert "docker_container_exec" in names
+    assert len(names) == 34
     assert "docker_compose_ps" in names
     assert {
         "docker_remove_container",
@@ -2190,6 +2186,8 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
+        "docker_build_image",
+        "docker_container_exec",
     }.isdisjoint(names)
     assert {"docker_create_container", "docker_stop_container"} <= names
     assert blocked.is_error

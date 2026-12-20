@@ -318,9 +318,9 @@ there is no shell interpolation; `workdir` and `env` map to the exec API and no
 TTY is allocated. Output is capped at the last 20 KiB, `timeout_seconds`
 defaults to 30 (clamped to 1-300) and a timeout is reported as an error; the
 process may keep running in the container. A non-zero exit code is returned as
-data, not as a tool error. This is a write tool: it is absent under
-`--read-only`, stays available under `--disable-destructive`, and is
-host-root-equivalent like the other write tools.
+data, not as a tool error. It is destructive (host-root-equivalent arbitrary
+command execution), so it is absent under `--disable-destructive` and
+`--read-only`; use `--enable-tools docker_container_exec` to opt in explicitly.
 
 `docker_run_container` with `detach=false` returns `mode: "attached"`, the
 decoded `output`, the original byte count (`bytes`) and a `truncated` flag.
@@ -379,7 +379,9 @@ secrets baked into the image.
 `logs` keeps the last 200 chunks and the response adds `logs_truncated` and
 `logs_bytes`. It accepts `no_cache`, `platform`, `build_args` and
 `timeout_seconds` (default 600, clamped to 1-3600). A failure or timeout raises
-an error with the log tail; the build may keep running in the daemon.
+an error with the log tail; the build may keep running in the daemon. Like
+`docker_buildx_build`, it is destructive (expensive and executes Dockerfile
+instructions), so it is absent under `--disable-destructive` and `--read-only`.
 
 `docker_pull_image` streams pull progress into an additive `progress` object
 (`output`, `truncated`, `bytes`) and enforces `timeout_seconds` (default 1800,
@@ -575,18 +577,18 @@ Three modes decide which tools are registered. A filtered tool is absent from
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
 | Default | – | 47 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 36 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 34 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
-- **No destructive** removes the eleven tools annotated with
+- **No destructive** removes the thirteen tools annotated with
   `destructiveHint=true` (`docker_remove_container`, `docker_remove_image`,
   `docker_remove_network`, `docker_remove_volume`,
   `docker_recreate_container`, `docker_container_prune`,
   `docker_image_prune`, `docker_volume_prune`, `docker_system_prune`,
-  `docker_buildx_prune`, `docker_buildx_build`). Creating, pulling, starting
-  and stopping containers still works, as does `docker_container_exec`
-  (annotated non-destructive). `--no-destructive` and
-  `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are accepted as synonyms.
+  `docker_buildx_prune`, `docker_buildx_build`, `docker_build_image`,
+  `docker_container_exec`). Creating, pulling, starting and stopping containers
+  still works. `--no-destructive` and `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are
+  accepted as synonyms.
 - **Read-only** exposes only tools annotated with `readOnlyHint=true`: all
   `docker_list_*`, log, stats, inspect, `docker_container_health`,
   `docker_events_list`, `docker_status`, disk usage, the Compose inspection

@@ -377,7 +377,7 @@ def _collect_exec_output(
         "Execute a command in a running container (argv, no shell, bounded output)"
     ),
     annotations=ToolAnnotations(
-        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+        destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
 def docker_container_exec(
