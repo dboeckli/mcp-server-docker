@@ -3,6 +3,35 @@
 Notable changes in this fork. Older releases are documented on
 [GitHub Releases](https://github.com/dboeckli/mcp-server-docker/releases).
 
+## [0.15.1] - 2026-12-20
+
+### Fixed
+
+- `docker_compose_logs` now accepts the same optional `files`/`project`
+  resolution as the other Compose tools, matching the documented behaviour.
+- `docker_recreate_container` rejects an explicit `detach` in
+  `preserve_configuration=true` mode; legacy `detach=false` now returns the
+  attached `{mode, output, truncated, bytes}` shape instead of failing.
+- `docker_container_health` caps its last health-log output at 500 characters
+  via the shared `HEALTH_LOG_ENTRY_CAP`.
+- Documentation aligned for Compose logs, Buildx raw text output, short
+  `DOCKER_*` redaction values, tool response fields, Buildx du/history shapes
+  and the git hooks; removed the stale Dockerfile database comment and the
+  unrelated `apifirst-sb` branch exception.
+
+### Changed
+
+- Split `server.py` into cohesive modules (runtime, helpers, models, resources
+  and tool groups); `server.py` remains the compatibility facade.
+- Git hooks share the attribution pattern in `.githooks/attribution-pattern.sh`.
+
+### Packaging
+
+- PyPI package `mcp-server-docker-dboeckli==0.15.1`
+- Container image `ghcr.io/dboeckli/mcp-server-docker:0.15.1` for `linux/amd64`
+  and `linux/arm64`
+- MCP Registry entry `io.github.dboeckli/mcp-server-docker`
+
 ## [0.15.0] - 2026-12-20
 
 ### Added
