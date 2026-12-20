@@ -943,6 +943,85 @@ async def test_buildx_prune_keeps_other_builders_when_one_fails(server, docker_c
 
 
 @pytest.mark.anyio
+async def test_buildx_create_passes_options_and_returns_bounded_output(
+    server, docker_cli
+):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(FakeProcess(stdout="sbx\n"))
+        result = await client.call_tool(
+            "docker_buildx_create",
+            {
+                "name": "sbx",
+                "driver": "docker-container",
+                "platforms": ["linux/amd64", "linux/arm64"],
+                "config": "buildkitd.toml",
+                "use": True,
+            },
+        )
+        assert result.structured_content == {
+            "output": "sbx\n",
+            "truncated": False,
+            "bytes": 4,
+        }
+        assert docker_cli.calls[-1][1:] == [
+            "buildx",
+            "create",
+            "--name",
+            "sbx",
+            "--driver",
+            "docker-container",
+            "--platform",
+            "linux/amd64",
+            "--platform",
+            "linux/arm64",
+            "--config",
+            "buildkitd.toml",
+            "--use",
+        ]
+
+        docker_cli.responses.append(FakeProcess(stdout="auto\n"))
+        result = await client.call_tool("docker_buildx_create", {})
+        assert result.structured_content["output"] == "auto\n"
+        assert docker_cli.calls[-1][1:] == ["buildx", "create"]
+
+
+@pytest.mark.anyio
+async def test_buildx_use_selects_builder(server, docker_cli):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(FakeProcess(stdout="sbx\n"))
+        result = await client.call_tool("docker_buildx_use", {"builder": "sbx"})
+        assert result.structured_content == {
+            "output": "sbx\n",
+            "truncated": False,
+            "bytes": 4,
+        }
+        assert docker_cli.calls[-1][1:] == ["buildx", "use", "sbx"]
+
+
+@pytest.mark.anyio
+async def test_buildx_rm_removes_builder_with_optional_force(server, docker_cli):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(FakeProcess(stdout="sbx removed\n"))
+        result = await client.call_tool("docker_buildx_rm", {"builder": "sbx"})
+        assert result.structured_content["output"] == "sbx removed\n"
+        assert docker_cli.calls[-1][1:] == ["buildx", "rm", "sbx"]
+
+        docker_cli.responses.append(FakeProcess(stdout="sbx removed\n"))
+        result = await client.call_tool(
+            "docker_buildx_rm", {"builder": "sbx", "force": True}
+        )
+        assert result.structured_content["output"] == "sbx removed\n"
+        assert docker_cli.calls[-1][1:] == ["buildx", "rm", "--force", "sbx"]
+
+        docker_cli.responses.append(
+            FakeProcess(stderr="no builder found", returncode=1)
+        )
+        result = await client.call_tool("docker_buildx_rm", {"builder": "missing"})
+        assert result.is_error
+        assert "no builder found" in result.content[0].text
+
+
+@pytest.mark.anyio
 async def test_buildx_build_passes_flags_and_returns_build_ref(server, docker_cli):
     docker_cli.metadata = {"buildx.build.ref": "sbx/sbx0/build-1"}
     docker_cli.responses.append(FakeProcess(stdout="step 1\nstep 2\n"))
@@ -2042,7 +2121,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 57
+        assert len(tools.tools) == 60
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -2707,7 +2786,7 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 57
+    assert len(tools.tools) == 60
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
@@ -2718,6 +2797,9 @@ async def test_production_stdio_command_lists_all_tools():
     assert "docker_container_unpause" in {tool.name for tool in tools.tools}
     assert "docker_image_tag" in {tool.name for tool in tools.tools}
     assert "docker_network_prune" in {tool.name for tool in tools.tools}
+    assert "docker_buildx_create" in {tool.name for tool in tools.tools}
+    assert "docker_buildx_use" in {tool.name for tool in tools.tools}
+    assert "docker_buildx_rm" in {tool.name for tool in tools.tools}
 
 
 @pytest.mark.anyio
@@ -2756,6 +2838,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
+        "docker_buildx_rm",
         "docker_build_image",
         "docker_container_exec",
         "docker_compose_up",
@@ -2803,7 +2886,7 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 42
+    assert len(names) == 44
     assert "docker_compose_ps" in names
     assert "docker_compose_up" in names
     assert "docker_compose_pull" in names
@@ -2813,6 +2896,8 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
     assert "docker_image_tag" in names
     assert "docker_network_connect" in names
     assert "docker_network_disconnect" in names
+    assert "docker_buildx_create" in names
+    assert "docker_buildx_use" in names
     assert {
         "docker_remove_container",
         "docker_remove_image",
@@ -2826,6 +2911,7 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
+        "docker_buildx_rm",
         "docker_build_image",
         "docker_container_exec",
         "docker_compose_down",

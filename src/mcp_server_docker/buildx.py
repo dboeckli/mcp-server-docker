@@ -146,6 +146,74 @@ def docker_buildx_logs(
     return _bounded_text_result(_run_docker(*args, combine_stderr=True))
 
 
+@tool(
+    description="Create a Docker Buildx builder instance",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_buildx_create(
+    name: Annotated[str | None, Field(description="Builder instance name")] = None,
+    driver: Annotated[
+        str | None, Field(description="Builder driver (e.g. docker-container)")
+    ] = None,
+    platforms: Annotated[
+        list[str] | None, Field(description="Target platforms for the builder")
+    ] = None,
+    config: Annotated[
+        str | None, Field(description="Path to a Buildx builder config file")
+    ] = None,
+    use: Annotated[
+        bool, Field(description="Select the new builder as the current one")
+    ] = False,
+) -> dict[str, Any]:
+    args = ["buildx", "create"]
+    if name is not None:
+        args += ["--name", name]
+    if driver is not None:
+        args += ["--driver", driver]
+    for platform_value in platforms or []:
+        args += ["--platform", platform_value]
+    if config is not None:
+        args += ["--config", config]
+    if use:
+        args.append("--use")
+    return _bounded_text_result(_run_docker(*args, combine_stderr=True))
+
+
+@tool(
+    description="Set the current Docker Buildx builder",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    ),
+)
+def docker_buildx_use(
+    builder: Annotated[str, Field(description="Builder instance to select")],
+) -> dict[str, Any]:
+    return _bounded_text_result(
+        _run_docker("buildx", "use", builder, combine_stderr=True)
+    )
+
+
+@tool(
+    description="Remove a Docker Buildx builder instance",
+    annotations=ToolAnnotations(
+        destructive_hint=True, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_buildx_rm(
+    builder: Annotated[str, Field(description="Builder instance to remove")],
+    force: Annotated[
+        bool, Field(description="Remove the builder even if in use")
+    ] = False,
+) -> dict[str, Any]:
+    args = ["buildx", "rm"]
+    if force:
+        args.append("--force")
+    args.append(builder)
+    return _bounded_text_result(_run_docker(*args, combine_stderr=True))
+
+
 _BUILDX_BUILD_TIMEOUT_LIMITS = (1, 3600)
 
 

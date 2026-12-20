@@ -5,6 +5,13 @@ Notable changes in this fork. Older releases are documented on
 
 ## [Unreleased]
 
+### Added
+
+- Buildx builder lifecycle tools: `docker_buildx_create`,
+  `docker_buildx_use` and `docker_buildx_rm` (`rm` is destructive and gated by
+  the safety modes). Tool counts are now 60 total / 26 read-only / 44 without
+  destructive tools.
+
 ### Documentation
 
 - Added Matt Pocock skills setup: `docs/agents/` (`issue-tracker.md`,

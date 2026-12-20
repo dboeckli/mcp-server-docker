@@ -81,6 +81,7 @@ fixes are maintained here only and are not contributed back upstream. See
 ## 🍴 What this repository adds
 
 - Buildx tools: `docker_buildx_build`, `docker_buildx_list`,
+  `docker_buildx_create`, `docker_buildx_use`, `docker_buildx_rm`,
   `docker_buildx_du`, `docker_buildx_inspect`, `docker_buildx_history`,
   `docker_buildx_logs`, and `docker_buildx_prune`
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
@@ -414,6 +415,9 @@ tail; the push may keep running in the daemon.
 
 - `docker_buildx_build`
 - `docker_buildx_list`
+- `docker_buildx_create`
+- `docker_buildx_use`
+- `docker_buildx_rm`
 - `docker_buildx_du`
 - `docker_buildx_inspect`
 - `docker_buildx_history`
@@ -460,6 +464,15 @@ the deleted cache record IDs per builder and adds `--all` unless disabled. A
 failing builder yields an `error` entry while the remaining builders are still
 pruned. It is destructive, so it is absent under `--disable-destructive` and
 `--read-only`.
+
+Builder lifecycle tools manage Buildx builder instances: `docker_buildx_create`
+takes optional `name`, `driver`, `platforms`, `config` and `use` (select the new
+builder as current), `docker_buildx_use` selects an existing builder, and
+`docker_buildx_rm` removes a builder (optional `force`). All three return
+`{output, truncated, bytes}` with bounded CLI output. `docker_buildx_create` and
+`docker_buildx_use` are non-destructive and remain available under
+`--disable-destructive`; `docker_buildx_rm` is destructive, so it is absent
+under `--disable-destructive` and `--read-only`.
 
 ### Compose
 
@@ -628,17 +641,17 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 57 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 42 |
+| Default | – | 60 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 44 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
-- **No destructive** removes the fifteen tools annotated with
+- **No destructive** removes the sixteen tools annotated with
   `destructiveHint=true` (`docker_remove_container`, `docker_remove_image`,
   `docker_remove_network`, `docker_remove_volume`,
   `docker_recreate_container`, `docker_container_prune`,
   `docker_image_prune`, `docker_volume_prune`, `docker_network_prune`,
   `docker_system_prune`, `docker_buildx_prune`, `docker_buildx_build`,
-  `docker_build_image`, `docker_container_exec`, `docker_compose_down`).
+  `docker_buildx_rm`, `docker_build_image`, `docker_container_exec`, `docker_compose_down`).
   Creating, pulling, starting and stopping containers still works, as does
   `docker_compose_up`. `--no-destructive` and `MCP_SERVER_DOCKER_NO_DESTRUCTIVE`
   are accepted as synonyms.
