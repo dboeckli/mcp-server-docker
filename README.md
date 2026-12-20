@@ -459,12 +459,13 @@ bounded to the last 20 KiB. All three Compose tools accept `timeout_seconds`
 (default 60, clamped to 1-3600); a timeout raises a clear tool error.
 
 `docker_compose_config` returns the resolved `config --format json` document
-with `services.*.environment` and `services.*.build.args` values replaced by
-`<redacted>` (both mapping and list forms; `null` values stay `null`). Other
-fields such as labels, commands and top-level `x-*` extensions are returned as
-Compose resolves them. Compose CLI errors such as a missing configuration file
-are returned unchanged; an empty or non-object JSON response becomes a clear
-tool error.
+with sensitive values replaced by `<redacted>`: `services.*.environment`,
+`services.*.build.args` and `services.*.labels` values (both mapping and list
+forms; `null` values stay `null`), `services.*.command`/`entrypoint`,
+`services.*.secrets` references, top-level `secrets` definitions and `x-*`
+extension string values (keys and non-string structure are preserved).
+Compose CLI errors such as a missing configuration file are returned unchanged;
+an empty or non-object JSON response becomes a clear tool error.
 
 Like the Buildx tools, these tools invoke the `docker` CLI and need the Compose
 plugin available on `PATH`; the container image built from this repository does

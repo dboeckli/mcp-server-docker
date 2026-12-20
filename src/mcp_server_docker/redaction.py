@@ -42,19 +42,43 @@ def _redact_compose_values(section: Any) -> Any:
     return section
 
 
+def _redact_compose_tree(value: Any) -> Any:
+    if isinstance(value, str):
+        return _REDACTED
+    if isinstance(value, dict):
+        return {key: _redact_compose_tree(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact_compose_tree(item) for item in value]
+    return value
+
+
+def _redact_compose_extensions(mapping: dict[str, Any]) -> None:
+    for key in list(mapping):
+        if key.startswith("x-"):
+            mapping[key] = _redact_compose_tree(mapping[key])
+
+
 def redact_compose_config(config: dict[str, Any]) -> dict[str, Any]:
     redacted = copy.deepcopy(config)
+    _redact_compose_extensions(redacted)
+    if "secrets" in redacted:
+        redacted["secrets"] = _redact_compose_tree(redacted["secrets"])
     services = redacted.get("services")
     if not isinstance(services, dict):
         return redacted
     for service in services.values():
         if not isinstance(service, dict):
             continue
-        if "environment" in service:
-            service["environment"] = _redact_compose_values(service["environment"])
+        _redact_compose_extensions(service)
+        for field in ("environment", "labels"):
+            if field in service:
+                service[field] = _redact_compose_values(service[field])
         build = service.get("build")
         if isinstance(build, dict) and "args" in build:
             build["args"] = _redact_compose_values(build["args"])
+        for field in ("command", "entrypoint", "secrets"):
+            if field in service:
+                service[field] = _redact_compose_tree(service[field])
     return redacted
 
 
