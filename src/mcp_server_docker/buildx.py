@@ -67,7 +67,7 @@ def docker_buildx_du(
                 result["records"] = _parse_json_stream(
                     _run_docker("buildx", "du", "--builder", name, "--format", "json")
                 )
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError) as exc:
             result["error"] = str(exc)
         results.append(result)
     return results

@@ -606,6 +606,31 @@ async def test_buildx_du_keeps_other_builders_when_one_fails(server, docker_cli)
 
 
 @pytest.mark.anyio
+async def test_buildx_du_keeps_other_builders_when_verbose_json_is_invalid(
+    server, docker_cli
+):
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.append(
+            FakeProcess(stdout='[{"Name": "broken"}, {"Name": "ok"}]')
+        )
+        docker_cli.responses.append(FakeProcess(stdout="Total:\t1kB\n"))
+        docker_cli.responses.append(FakeProcess(stdout="not json\n"))
+        docker_cli.responses.append(FakeProcess(stdout="Total:\t2kB\n"))
+        docker_cli.responses.append(FakeProcess(stdout='{"ID": "a"}\n'))
+        result = await client.call_tool("docker_buildx_du", {"verbose": True})
+    assert not result.is_error
+    broken, ok = result.structured_content["result"]
+    assert broken["builder"] == "broken"
+    assert broken["total"] == "1kB"
+    assert "error" in broken
+    assert "records" not in broken
+    assert ok["builder"] == "ok"
+    assert ok["total"] == "2kB"
+    assert ok["records"] == [{"ID": "a"}]
+    assert "error" not in ok
+
+
+@pytest.mark.anyio
 async def test_system_df_reports_missing_docker_cli(server, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     async with Client(server, raise_exceptions=True) as client:
