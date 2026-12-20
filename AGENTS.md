@@ -140,4 +140,8 @@ uv build
 - Use a `feature/<issue>-<short-text>` branch; never commit or push without
   explicit approval. Before a push, write `target/review/changes.patch`
   (`git diff <base>`) and open it in IntelliJ.
+- When creating a GitHub issue, use the matching template under
+  `.github/ISSUE_TEMPLATE/` (`new-tool.md`, `bug.md`, `docs-chore.md`): read
+  the template, fill its body, mark irrelevant checklist items as `N/A`, and
+  pass the completed body via `gh issue create --body ...` (or `--body-file`).
 - This is a downstream project: do not open upstream PRs or push to `ckreiling`.
