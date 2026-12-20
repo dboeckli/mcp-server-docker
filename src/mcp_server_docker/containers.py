@@ -193,6 +193,34 @@ def docker_start_container(
 
 
 @tool(
+    description="Pause a Docker container",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_container_pause(
+    ctx: Context[AppContext], container_id: ContainerID
+) -> dict[str, Any]:
+    container = _client(ctx).containers.get(container_id)
+    container.pause()
+    return output_schemas.docker_to_dict(container)
+
+
+@tool(
+    description="Unpause a Docker container",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_container_unpause(
+    ctx: Context[AppContext], container_id: ContainerID
+) -> dict[str, Any]:
+    container = _client(ctx).containers.get(container_id)
+    container.unpause()
+    return output_schemas.docker_to_dict(container)
+
+
+@tool(
     description="Fetch logs for a Docker container",
     annotations=ToolAnnotations(
         read_only_hint=True, idempotent_hint=True, open_world_hint=False

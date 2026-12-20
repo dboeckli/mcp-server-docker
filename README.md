@@ -91,6 +91,7 @@ fixes are maintained here only and are not contributed back upstream. See
   `docker_network_disconnect`
 - Image tagging: `docker_image_tag`
 - Container snapshotting: `docker_container_commit`
+- Container lifecycle: `docker_container_pause` and `docker_container_unpause`
 - Prune tooling: container, image, volume, network, system and Buildx cache
   cleanup
 - Clear tool error messages, including Docker and Buildx failures
@@ -291,6 +292,8 @@ return at most the last 20 KiB of output.
 - `docker_run_container`
 - `docker_recreate_container`
 - `docker_start_container`
+- `docker_container_pause`
+- `docker_container_unpause`
 - `docker_fetch_container_logs`
 - `docker_stop_container`
 - `docker_remove_container`
@@ -317,7 +320,8 @@ snapshot (`stream=false`), so it never blocks a tool call; the
 resource stays available for clients that read resources.
 `docker_container_commit` snapshots a container into an image
 (`repository`/optional `tag`, `message`, `changes`) and returns the new image
-serialization.
+serialization. `docker_container_pause` and `docker_container_unpause` pause or
+resume a container and return its serialization.
 
 `docker_container_exec` runs an argv command in a running container and returns
 `exit_code`, `output`, `truncated` and `bytes`. `command` is a JSON array, so
@@ -624,8 +628,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 55 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 40 |
+| Default | – | 57 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 42 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the fifteen tools annotated with
