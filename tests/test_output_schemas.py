@@ -9,6 +9,7 @@ call that proves ``docker_list_containers`` defaults to the compact shape.
 
 import json
 
+import docker
 import pytest
 from docker.models.containers import Container
 from docker.models.images import Image
@@ -16,7 +17,6 @@ from docker.models.networks import Network
 from docker.models.volumes import Volume
 from mcp.client import Client
 
-import mcp_server_docker.server as server_module
 from mcp_server_docker.output_schemas import (
     HEALTH_LOG_ENTRY_CAP,
     _trim_health_log,
@@ -326,7 +326,7 @@ def anyio_backend():
 @pytest.mark.anyio
 async def test_list_containers_default_is_summary(monkeypatch):
     fake = _FakeClient([_rich_container()])
-    monkeypatch.setattr(server_module.docker, "from_env", lambda: fake)
+    monkeypatch.setattr(docker, "from_env", lambda: fake)
 
     async with Client(app, raise_exceptions=True) as client:
         default = await client.call_tool("docker_list_containers", {})
@@ -377,7 +377,7 @@ async def test_single_object_tools_default_to_full(monkeypatch):
             self.closed = True
 
     fake = _Client()
-    monkeypatch.setattr(server_module.docker, "from_env", lambda: fake)
+    monkeypatch.setattr(docker, "from_env", lambda: fake)
 
     async with Client(app, raise_exceptions=True) as client:
         res = await client.call_tool("docker_run_container", {"image": "nginx"})

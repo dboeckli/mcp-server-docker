@@ -1,7 +1,9 @@
 import json
+import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
@@ -13,6 +15,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
 import mcp_server_docker.server as server_module
+from mcp_server_docker import output_schemas
 from mcp_server_docker.server import app
 
 
@@ -221,14 +224,14 @@ def anyio_backend():
 def docker_client(monkeypatch):
     client = Docker()
     monkeypatch.setattr(
-        server_module,
+        output_schemas,
         "docker_to_dict",
         lambda _obj, overrides=None, format="full": {
             "id": "object-id",
             **(overrides or {}),
         },
     )
-    monkeypatch.setattr(server_module.docker, "from_env", lambda: client)
+    monkeypatch.setattr(docker, "from_env", lambda: client)
     yield client
     assert client.closed
 
@@ -249,7 +252,7 @@ async def test_lifespan_starts_without_reachable_daemon(monkeypatch):
             raise docker.errors.DockerException("no daemon")
         return client
 
-    monkeypatch.setattr(server_module.docker, "from_env", fake_from_env)
+    monkeypatch.setattr(docker, "from_env", fake_from_env)
 
     async with server_module.lifespan(None) as context:
         assert context.docker is client
@@ -289,8 +292,8 @@ def docker_cli(monkeypatch):
             )
         return process
 
-    monkeypatch.setattr(server_module.subprocess, "run", fake_run)
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/docker")
     return cli
 
 
@@ -301,7 +304,7 @@ def test_tail_buffer_ignores_empty_text():
 
 
 def test_run_docker_decodes_utf8_and_replaces_undecodable_bytes(monkeypatch):
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: sys.executable)
+    monkeypatch.setattr(shutil, "which", lambda _name: sys.executable)
     output = server_module._run_docker(
         "-c", "import sys; sys.stdout.buffer.write('grün→'.encode() + b'\\x90')"
     )
@@ -309,7 +312,7 @@ def test_run_docker_decodes_utf8_and_replaces_undecodable_bytes(monkeypatch):
 
 
 def test_run_docker_replaces_undecodable_bytes_in_errors(monkeypatch):
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: sys.executable)
+    monkeypatch.setattr(shutil, "which", lambda _name: sys.executable)
     with pytest.raises(RuntimeError) as excinfo:
         server_module._run_docker(
             "-c", "import sys; sys.stderr.buffer.write(b'bad\\x90byte'); sys.exit(1)"
@@ -345,7 +348,7 @@ async def test_buildx_list_parses_json_and_json_lines(server, docker_cli):
 
 @pytest.mark.anyio
 async def test_buildx_reports_missing_docker_cli(server, monkeypatch):
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     async with Client(server, raise_exceptions=True) as client:
         result = await client.call_tool("docker_buildx_list", {})
     assert result.is_error
@@ -571,7 +574,7 @@ async def test_buildx_du_keeps_other_builders_when_one_fails(server, docker_cli)
 
 @pytest.mark.anyio
 async def test_system_df_reports_missing_docker_cli(server, monkeypatch):
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     async with Client(server, raise_exceptions=True) as client:
         result = await client.call_tool("docker_system_df", {})
     assert result.is_error
@@ -951,7 +954,7 @@ async def test_buildx_build_load_uses_load_flag(server, docker_cli):
 
 @pytest.mark.anyio
 async def test_buildx_build_reports_missing_docker_cli(server, monkeypatch):
-    monkeypatch.setattr(server_module.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     async with Client(server, raise_exceptions=True) as client:
         result = await client.call_tool("docker_buildx_build", {"context": "."})
     assert result.is_error
@@ -2015,7 +2018,7 @@ async def test_docker_exception_is_a_model_visible_tool_error(server, docker_cli
 @pytest.mark.anyio
 async def test_internally_created_client_is_closed(monkeypatch):
     client = Docker()
-    monkeypatch.setattr(server_module.docker, "from_env", lambda: client)
+    monkeypatch.setattr(docker, "from_env", lambda: client)
     async with Client(app, raise_exceptions=True) as mcp_client:
         await mcp_client.list_tools()
     assert client.closed
@@ -2458,7 +2461,7 @@ async def test_events_list_returns_partial_events_on_cli_timeout(
             output=_events_stdout(EVENTS[:1]),
         )
 
-    monkeypatch.setattr(server_module.subprocess, "run", timeout)
+    monkeypatch.setattr(subprocess, "run", timeout)
     async with Client(server, raise_exceptions=True) as client:
         result = await client.call_tool("docker_events_list", {})
     assert result.is_error is False
@@ -2480,7 +2483,7 @@ async def test_events_list_reports_cli_errors(server, docker_cli):
 async def test_events_list_includes_events_from_the_current_second(
     server, docker_cli, monkeypatch
 ):
-    monkeypatch.setattr(server_module.time, "time", lambda: 1000.75)
+    monkeypatch.setattr(time, "time", lambda: 1000.75)
     docker_cli.responses.append(FakeProcess(stdout=""))
     async with Client(server, raise_exceptions=True) as client:
         await client.call_tool("docker_events_list", {"window_seconds": 10})

@@ -36,9 +36,16 @@ uv build
 
 ## Architecture
 
-- `src/mcp_server_docker/server.py` is the whole server: `@tool` registrations,
-  prompt, resources and helpers. `output_schemas.py` serializes Docker models,
-  `settings.py` implements the safety modes (read-only, no-destructive, per-tool
+- `src/mcp_server_docker/server.py` is the entry-point facade; it imports the
+  tool modules for registration and re-exports their symbols so existing
+  `mcp_server_docker.server` imports keep working. Responsibilities live in:
+  `runtime.py` (`app`, settings, lifespan, `_client`, `@tool` wrapper),
+  `models.py` (filter models and argument aliases), `helpers.py` (Docker
+  SDK/CLI helpers, bounded output, streaming), `resources.py` (container
+  resources), `compose.py`, `containers.py`, `recreate.py` (recreation and
+  rollback), `images.py`, `buildx.py`, `networks_volumes.py` and `system.py`
+  (tool groups). `output_schemas.py` serializes Docker models, `settings.py`
+  implements the safety modes (read-only, no-destructive, per-tool
   enable/disable lists); `redaction.py` redacts `Config.Env` and resolved
   Compose environment/build-arg values.
 - Settings are read at **import time** and tools are registered (or omitted) then.
@@ -66,8 +73,10 @@ uv build
 ## Tests
 
 - `tests/test_server.py` uses a fake Docker client and monkeypatches
-  `server_module.docker_to_dict`; extend that stub's signature when new kwargs
-  are passed (for example `format=`).
+  `mcp_server_docker.output_schemas.docker_to_dict` (tools look it up through
+  the `output_schemas` module); extend that stub's signature when new kwargs
+  are passed (for example `format=`). Tests that patch `_client` target the
+  owning tool module (`containers`, `recreate`, …).
 - `tests/test_output_schemas.py` exercises the real serializers with real docker
   models; `tests/test_recreate.py` uses `Mock(spec=Container)`.
 - `tests/test_settings.py` covers the safety-mode gating.

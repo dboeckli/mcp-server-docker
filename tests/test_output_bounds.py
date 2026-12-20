@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from mcp_server_docker import containers as containers_module
 from mcp_server_docker import server as server_module
 
 MAX_LOG_BYTES = 20 * 1024
@@ -22,7 +23,9 @@ def _fake_client(raw: bytes, calls: list[dict]):
 def test_fetch_logs_bounds_large_invalid_utf8_and_retains_metadata(monkeypatch, tail):
     raw = b"HEAD\n" + b"x" * (MAX_LOG_BYTES + 7) + b"\xffTAIL"
     calls: list[dict] = []
-    monkeypatch.setattr(server_module, "_client", lambda _ctx: _fake_client(raw, calls))
+    monkeypatch.setattr(
+        containers_module, "_client", lambda _ctx: _fake_client(raw, calls)
+    )
 
     result = server_module.docker_fetch_container_logs(None, "container", tail=tail)
 
@@ -41,7 +44,9 @@ def test_fetch_logs_bounds_large_invalid_utf8_and_retains_metadata(monkeypatch, 
 )
 def test_fetch_logs_truncation_flag_at_the_boundary(monkeypatch, size, truncated):
     raw = b"y" * size
-    monkeypatch.setattr(server_module, "_client", lambda _ctx: _fake_client(raw, []))
+    monkeypatch.setattr(
+        containers_module, "_client", lambda _ctx: _fake_client(raw, [])
+    )
 
     result = server_module.docker_fetch_container_logs(None, "container")
 
