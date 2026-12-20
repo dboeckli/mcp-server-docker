@@ -13,7 +13,6 @@ from pydantic import Field
 from mcp_server_docker import output_schemas
 from mcp_server_docker.helpers import _normalize_ports, _run_result
 from mcp_server_docker.models import (
-    AutoRemove,
     ContainerCommand,
     ContainerID,
     ContainerLabels,
@@ -132,11 +131,7 @@ def _build_recreate_payload(container: Container, image: str) -> dict[str, Any]:
 
 
 def _reject_preserve_overrides(*, detach: bool | None = None, **overrides: Any) -> None:
-    provided = sorted(
-        name
-        for name, value in overrides.items()
-        if value is not None and value is not False
-    )
+    provided = sorted(name for name, value in overrides.items() if value is not None)
     if detach is not None:
         provided = sorted([*provided, "detach"])
     if provided:
@@ -291,7 +286,14 @@ def docker_recreate_container(
     ports: PortBindings = None,
     volumes: VolumeMappings = None,
     labels: ContainerLabels = None,
-    auto_remove: AutoRemove = False,
+    auto_remove: Annotated[
+        bool | None,
+        Field(
+            description=(
+                "Automatically remove the container (default false; legacy mode only)"
+            )
+        ),
+    ] = None,
     preserve_configuration: Annotated[
         bool,
         Field(
@@ -330,6 +332,7 @@ def docker_recreate_container(
     if image is None:
         raise ValueError("image is required unless preserve_configuration is enabled")
     effective_detach = True if detach is None else detach
+    effective_auto_remove = False if auto_remove is None else auto_remove
     old = client.containers.get(target)
     old.stop()
     old.remove()
@@ -344,6 +347,6 @@ def docker_recreate_container(
         ports=_normalize_ports(ports),
         volumes=volumes,
         labels=labels,
-        auto_remove=auto_remove,
+        auto_remove=effective_auto_remove,
     )
     return _run_result(result, detach=effective_detach)

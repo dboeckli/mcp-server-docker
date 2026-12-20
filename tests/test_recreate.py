@@ -350,6 +350,19 @@ def test_preserve_mode_rejects_explicit_detach(fake_client, detach):
         )
 
 
+@pytest.mark.parametrize("auto_remove", [True, False])
+def test_preserve_mode_rejects_explicit_auto_remove(fake_client, auto_remove):
+    with pytest.raises(
+        server_module.ToolRuntimeError, match="omit these overrides: auto_remove"
+    ):
+        server_module.docker_recreate_container(
+            None,
+            container_id="old",
+            preserve_configuration=True,
+            auto_remove=auto_remove,
+        )
+
+
 def test_preserve_mode_rejects_two_identifiers(fake_client):
     with pytest.raises(
         server_module.ToolRuntimeError, match="either container_id or name"
