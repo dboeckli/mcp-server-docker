@@ -720,6 +720,21 @@ async def test_image_prune_returns_deleted_entries(server, docker_client):
 
 
 @pytest.mark.anyio
+async def test_network_prune_returns_deleted_networks(server, docker_client):
+    docker_client.networks.prune_payload = {
+        "NetworksDeleted": ["n1", "n2"],
+        "SpaceReclaimed": 5,
+    }
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_network_prune", {})
+    assert result.structured_content == {
+        "deleted": ["n1", "n2"],
+        "space_reclaimed": 5,
+    }
+    assert docker_client.call("networks.prune") == {}
+
+
+@pytest.mark.anyio
 async def test_volume_prune_returns_deleted_volumes(server, docker_client):
     docker_client.volumes.prune_payload = {
         "VolumesDeleted": ["v1"],
@@ -1666,7 +1681,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 47
+        assert len(tools.tools) == 48
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -1700,6 +1715,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
             "docker_container_prune",
             "docker_image_prune",
             "docker_volume_prune",
+            "docker_network_prune",
             "docker_system_prune",
             "docker_buildx_prune",
             "docker_buildx_build",
@@ -2290,10 +2306,11 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 47
+    assert len(tools.tools) == 48
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
+    assert "docker_network_prune" in {tool.name for tool in tools.tools}
 
 
 @pytest.mark.anyio
@@ -2328,6 +2345,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_container_prune",
         "docker_image_prune",
         "docker_volume_prune",
+        "docker_network_prune",
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
@@ -2380,6 +2398,7 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
         "docker_container_prune",
         "docker_image_prune",
         "docker_volume_prune",
+        "docker_network_prune",
         "docker_system_prune",
         "docker_buildx_prune",
         "docker_buildx_build",
