@@ -388,7 +388,11 @@ async def test_buildx_logs_returns_text_and_passes_options(server, docker_cli):
     async with Client(server, raise_exceptions=True) as client:
         docker_cli.responses.append(FakeProcess(stdout="step 1\nstep 2\n"))
         result = await client.call_tool("docker_buildx_logs", {"ref": "abc"})
-        assert result.content[0].text == "step 1\nstep 2\n"
+        assert result.structured_content == {
+            "output": "step 1\nstep 2\n",
+            "truncated": False,
+            "bytes": len("step 1\nstep 2\n"),
+        }
         assert docker_cli.calls[-1][1:] == [
             "buildx",
             "history",
@@ -403,7 +407,11 @@ async def test_buildx_logs_returns_text_and_passes_options(server, docker_cli):
             "docker_buildx_logs",
             {"ref": "abc", "builder": "sbx", "progress": "rawjson"},
         )
-        assert result.content[0].text == "trace\n"
+        assert result.structured_content == {
+            "output": "trace\n",
+            "truncated": False,
+            "bytes": len("trace\n"),
+        }
         assert docker_cli.calls[-1][1:] == [
             "buildx",
             "history",
@@ -424,7 +432,11 @@ async def test_buildx_logs_uses_build_id_from_full_ref(server, docker_cli):
             "docker_buildx_logs",
             {"ref": "sbx-opencode-v3/sbx-opencode-v30/qja8gbqjwyxk5kia5isg62w1p"},
         )
-        assert result.content[0].text == "step 1\n"
+        assert result.structured_content == {
+            "output": "step 1\n",
+            "truncated": False,
+            "bytes": len("step 1\n"),
+        }
         assert docker_cli.calls[-1][1:] == [
             "buildx",
             "history",
@@ -440,9 +452,30 @@ async def test_buildx_logs_returns_stderr_output(server, docker_cli):
     async with Client(server, raise_exceptions=True) as client:
         docker_cli.responses.append(FakeProcess(stdout="", stderr="step 1\nstep 2\n"))
         result = await client.call_tool("docker_buildx_logs", {"ref": "abc"})
-        assert result.content[0].text == "step 1\nstep 2\n"
+        assert result.structured_content == {
+            "output": "step 1\nstep 2\n",
+            "truncated": False,
+            "bytes": len("step 1\nstep 2\n"),
+        }
         assert docker_cli.kwargs[-1]["stdout"] is subprocess.PIPE
         assert docker_cli.kwargs[-1]["stderr"] is subprocess.STDOUT
+
+
+@pytest.mark.anyio
+async def test_buildx_logs_and_inspect_bound_large_output(server, docker_cli):
+    large = "HEAD\n" + "x" * (20 * 1024 + 5) + "TAIL"
+    async with Client(server, raise_exceptions=True) as client:
+        docker_cli.responses.extend(
+            [FakeProcess(stdout=large), FakeProcess(stdout=large)]
+        )
+        logs = await client.call_tool("docker_buildx_logs", {"ref": "abc"})
+        inspect = await client.call_tool("docker_buildx_inspect", {})
+    for result in (logs, inspect):
+        payload = result.structured_content
+        assert payload["truncated"] is True
+        assert payload["bytes"] == len(large)
+        assert "HEAD" not in payload["output"]
+        assert payload["output"].endswith("TAIL")
 
 
 @pytest.mark.anyio
@@ -1255,14 +1288,22 @@ async def test_buildx_inspect_returns_text_and_optional_builder(server, docker_c
             FakeProcess(stdout="Name:   default\nDriver: docker\n")
         )
         result = await client.call_tool("docker_buildx_inspect", {})
-        assert result.content[0].text == "Name:   default\nDriver: docker\n"
+        assert result.structured_content == {
+            "output": "Name:   default\nDriver: docker\n",
+            "truncated": False,
+            "bytes": len("Name:   default\nDriver: docker\n"),
+        }
         assert docker_cli.calls[-1][1:] == ["buildx", "inspect"]
 
         docker_cli.responses.append(
             FakeProcess(stdout="Name:   sbx\nDriver: docker-container\n")
         )
         result = await client.call_tool("docker_buildx_inspect", {"builder": "sbx"})
-        assert result.content[0].text == "Name:   sbx\nDriver: docker-container\n"
+        assert result.structured_content == {
+            "output": "Name:   sbx\nDriver: docker-container\n",
+            "truncated": False,
+            "bytes": len("Name:   sbx\nDriver: docker-container\n"),
+        }
         assert docker_cli.calls[-1][1:] == [
             "buildx",
             "inspect",
@@ -2008,6 +2049,19 @@ async def test_container_logs_replace_undecodable_bytes(
         "bytes": len(b"line\x90\n"),
     }
     assert logs.text == "line\ufffd\n"
+
+
+@pytest.mark.anyio
+async def test_container_logs_resource_bounds_output(
+    server, docker_client, monkeypatch
+):
+    raw = b"HEAD\n" + b"x" * (20 * 1024 + 5) + b"TAIL"
+    monkeypatch.setattr(Object, "logs_payload", raw)
+    async with Client(server, raise_exceptions=True) as client:
+        logs = (await client.read_resource("docker://containers/x/logs")).contents[0]
+    assert "HEAD" not in logs.text
+    assert logs.text.endswith("TAIL")
+    assert len(logs.text.encode("utf-8")) <= 20 * 1024
 
 
 @pytest.mark.anyio
