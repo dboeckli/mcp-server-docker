@@ -5,10 +5,7 @@
 - Standalone continuation of
   [`ckreiling/mcp-server-docker`](https://github.com/ckreiling/mcp-server-docker),
   detached from its fork network. Fixes are maintained here only and are **not**
-  contributed upstream. Monitored
-  repos/branches and the issue map are in `docs/upstream-tracking.md` (base
-  `ckreiling`, reference fork
-  [`X1pheR/mcp-server-docker`](https://github.com/X1pheR/mcp-server-docker)).
+  contributed upstream.
 - Single stdio MCP server for Docker. Entry point is `mcp_server_docker:main`,
   which calls `server.app.run()`. Python 3.12, `uv`, docker SDK `>=7.1`, `mcp` 2.x.
 - Every MCP tool is named `docker_*`; resource URIs and the `docker_compose`
@@ -143,5 +140,4 @@ uv build
 - Use a `feature/<issue>-<short-text>` branch; never commit or push without
   explicit approval. Before a push, write `target/review/changes.patch`
   (`git diff <base>`) and open it in IntelliJ.
-- This is a downstream project: do not open upstream PRs or push to `ckreiling`;
-  keep `docs/upstream-tracking.md` current when addressing a tracked issue.
+- This is a downstream project: do not open upstream PRs or push to `ckreiling`.

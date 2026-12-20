@@ -60,8 +60,7 @@ The differences that matter in practice:
 
 This is an independent downstream project, not an upstream contribution channel:
 fixes are maintained here only and are not contributed back upstream. See
-[docs/upstream-tracking.md](docs/upstream-tracking.md) for the repositories we
-monitor and [CHANGELOG.md](CHANGELOG.md) for release history.
+[CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## 🪩 What can it do?
 
@@ -90,13 +89,6 @@ monitor and [CHANGELOG.md](CHANGELOG.md) for release history.
 - A published PyPI package: `mcp-server-docker-dboeckli`
 - Docker/Buildx integration tests and coverage in CI
 - Automated dependency updates (Dependabot and Renovate)
-
-## 🔭 Upstream tracking
-
-We track the upstream base repository and, in addition, the `X1pheR` community
-fork, which carries ready branches for several open upstream issues. Monitored
-sources, the branch-to-issue map and the commands to check for new activity are
-documented in [docs/upstream-tracking.md](docs/upstream-tracking.md).
 
 ## 🧱 Use case: Docker sandbox
 
