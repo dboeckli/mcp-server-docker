@@ -90,6 +90,7 @@ fixes are maintained here only and are not contributed back upstream. See
 - Network connection tools: `docker_network_connect` and
   `docker_network_disconnect`
 - Image tagging: `docker_image_tag`
+- Container snapshotting: `docker_container_commit`
 - Prune tooling: container, image, volume, network, system and Buildx cache
   cleanup
 - Clear tool error messages, including Docker and Buildx failures
@@ -298,6 +299,7 @@ return at most the last 20 KiB of output.
 - `docker_container_processes`
 - `docker_container_stats`
 - `docker_container_exec`
+- `docker_container_commit`
 - `docker_container_prune`
 
 `docker_container_inspect` redacts environment values like
@@ -313,6 +315,9 @@ environment value is included.
 snapshot (`stream=false`), so it never blocks a tool call; the
 `docker://containers/{container_id}/stats`
 resource stays available for clients that read resources.
+`docker_container_commit` snapshots a container into an image
+(`repository`/optional `tag`, `message`, `changes`) and returns the new image
+serialization.
 
 `docker_container_exec` runs an argv command in a running container and returns
 `exit_code`, `output`, `truncated` and `bytes`. `command` is a JSON array, so
@@ -619,8 +624,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 54 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 39 |
+| Default | – | 55 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 40 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the fifteen tools annotated with

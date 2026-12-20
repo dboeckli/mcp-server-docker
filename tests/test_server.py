@@ -54,6 +54,10 @@ class Object:
         self.calls.append(("object.tag", (repository, kwargs)))
         return True
 
+    def commit(self, **kwargs):
+        self.calls.append(("object.commit", kwargs))
+        return Object(self.calls)
+
     def start(self):
         self.calls.append(("object.start", None))
 
@@ -1876,6 +1880,49 @@ async def test_container_exec_reports_exec_failures(server, docker_client):
 
 
 @pytest.mark.anyio
+async def test_container_commit_snapshots_image_with_options(server, docker_client):
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_container_commit",
+            {
+                "container_id": "web",
+                "repository": "registry.example/app",
+                "tag": "v1",
+                "message": "snapshot",
+                "changes": ["ENV A=1"],
+            },
+        )
+    assert result.structured_content == {"id": "object-id"}
+    assert docker_client.calls[-2:] == [
+        ("containers.get", "web"),
+        (
+            "object.commit",
+            {
+                "repository": "registry.example/app",
+                "tag": "v1",
+                "message": "snapshot",
+                "changes": ["ENV A=1"],
+            },
+        ),
+    ]
+
+
+@pytest.mark.anyio
+async def test_container_commit_reports_sdk_errors(server, docker_client):
+    def fail(name):
+        raise docker.errors.NotFound(f"no such container: {name}")
+
+    docker_client.containers.get = fail
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_container_commit",
+            {"container_id": "missing", "repository": "registry.example/app"},
+        )
+    assert result.is_error
+    assert "no such container" in result.content[0].text
+
+
+@pytest.mark.anyio
 async def test_version_and_curated_system_info(server, docker_client):
     async with Client(server, raise_exceptions=True) as client:
         version = await client.call_tool("docker_version", {})
@@ -1956,7 +2003,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 54
+        assert len(tools.tools) == 55
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -1997,6 +2044,12 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
         assert not image_tag_tool.annotations.read_only_hint
         assert image_tag_tool.annotations.destructive_hint is False
         assert image_tag_tool.annotations.open_world_hint is False
+        commit_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_container_commit"
+        )
+        assert not commit_tool.annotations.read_only_hint
+        assert commit_tool.annotations.destructive_hint is False
+        assert commit_tool.annotations.open_world_hint is False
         buildx_list_tool = next(
             tool for tool in tools.tools if tool.name == "docker_buildx_list"
         )
@@ -2610,12 +2663,13 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 54
+    assert len(tools.tools) == 55
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
     assert "docker_compose_up" in {tool.name for tool in tools.tools}
     assert "docker_compose_pull" in {tool.name for tool in tools.tools}
+    assert "docker_container_commit" in {tool.name for tool in tools.tools}
     assert "docker_image_tag" in {tool.name for tool in tools.tools}
     assert "docker_network_prune" in {tool.name for tool in tools.tools}
 
@@ -2664,6 +2718,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_network_connect",
         "docker_network_disconnect",
         "docker_image_tag",
+        "docker_container_commit",
     }.isdisjoint(names)
     assert {template.uri_template for template in templates.resource_templates} == {
         "docker://containers/{container_id}/logs",
@@ -2700,10 +2755,11 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 39
+    assert len(names) == 40
     assert "docker_compose_ps" in names
     assert "docker_compose_up" in names
     assert "docker_compose_pull" in names
+    assert "docker_container_commit" in names
     assert "docker_image_tag" in names
     assert "docker_network_connect" in names
     assert "docker_network_disconnect" in names

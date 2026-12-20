@@ -5,6 +5,7 @@ import queue
 import threading
 from typing import Annotated, Any, Literal
 
+from docker.utils import parse_repository_tag
 from mcp.server.mcpserver import Context
 from mcp.types import ToolAnnotations
 from pydantic import Field
@@ -434,3 +435,37 @@ def docker_container_prune(
 ) -> dict[str, Any]:
     payload = _client(ctx).containers.prune(filters=_engine_filters(filters))
     return _prune_result(payload, "ContainersDeleted")
+
+
+@tool(
+    description="Commit a Docker container to a new image",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_container_commit(
+    ctx: Context[AppContext],
+    container_id: ContainerID,
+    repository: Annotated[str, Field(description="Target repository")],
+    tag: Annotated[
+        str | None, Field(description="Target tag (defaults to latest)")
+    ] = None,
+    message: Annotated[str | None, Field(description="Commit message")] = None,
+    changes: Annotated[
+        list[str] | None,
+        Field(description="Dockerfile instructions to apply while committing"),
+    ] = None,
+) -> dict[str, Any]:
+    repo, embedded_tag = parse_repository_tag(repository)
+    effective_tag = tag or embedded_tag or "latest"
+    image = (
+        _client(ctx)
+        .containers.get(container_id)
+        .commit(
+            repository=repo,
+            tag=effective_tag,
+            message=message,
+            changes=changes,
+        )
+    )
+    return output_schemas.docker_to_dict(image)
