@@ -8,7 +8,12 @@ from pydantic import Field
 
 from mcp_server_docker import output_schemas
 from mcp_server_docker.helpers import _prune_result
-from mcp_server_docker.models import Format, ListNetworksFilter, _engine_filters
+from mcp_server_docker.models import (
+    Format,
+    ListNetworksFilter,
+    PruneFilters,
+    _engine_filters,
+)
 from mcp_server_docker.redaction import redact_env
 from mcp_server_docker.runtime import AppContext, _client, tool
 
@@ -148,8 +153,13 @@ def docker_volume_inspect(
         destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
-def docker_network_prune(ctx: Context[AppContext]) -> dict[str, Any]:
-    payload = _client(ctx).networks.prune()
+def docker_network_prune(
+    ctx: Context[AppContext],
+    filters: Annotated[
+        PruneFilters | None, Field(description="Filter networks to prune")
+    ] = None,
+) -> dict[str, Any]:
+    payload = _client(ctx).networks.prune(filters=_engine_filters(filters))
     return _prune_result(payload, "NetworksDeleted")
 
 
@@ -159,6 +169,11 @@ def docker_network_prune(ctx: Context[AppContext]) -> dict[str, Any]:
         destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
-def docker_volume_prune(ctx: Context[AppContext]) -> dict[str, Any]:
-    payload = _client(ctx).volumes.prune()
+def docker_volume_prune(
+    ctx: Context[AppContext],
+    filters: Annotated[
+        PruneFilters | None, Field(description="Filter volumes to prune")
+    ] = None,
+) -> dict[str, Any]:
+    payload = _client(ctx).volumes.prune(filters=_engine_filters(filters))
     return _prune_result(payload, "VolumesDeleted")

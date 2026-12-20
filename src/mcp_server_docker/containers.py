@@ -25,6 +25,8 @@ from mcp_server_docker.models import (
     Format,
     ImageName,
     ListContainersFilters,
+    PruneFilters,
+    _engine_filters,
 )
 from mcp_server_docker.output_schemas import _cap_text
 from mcp_server_docker.redaction import redact_env
@@ -424,6 +426,11 @@ def docker_container_exec(
         destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
-def docker_container_prune(ctx: Context[AppContext]) -> dict[str, Any]:
-    payload = _client(ctx).containers.prune()
+def docker_container_prune(
+    ctx: Context[AppContext],
+    filters: Annotated[
+        PruneFilters | None, Field(description="Filter containers to prune")
+    ] = None,
+) -> dict[str, Any]:
+    payload = _client(ctx).containers.prune(filters=_engine_filters(filters))
     return _prune_result(payload, "ContainersDeleted")

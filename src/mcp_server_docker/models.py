@@ -30,6 +30,13 @@ class ListEventsFilters(BaseModel):
     label: list[str] | None = Field(None, description=_LABEL_FILTER_DESCRIPTION)
 
 
+class PruneFilters(BaseModel):
+    label: list[str] | None = Field(None, description=_LABEL_FILTER_DESCRIPTION)
+    until: str | None = Field(
+        None, description="Only prune objects older than this timestamp or duration"
+    )
+
+
 ContainerID = Annotated[str, Field(description="Container ID or name")]
 
 
