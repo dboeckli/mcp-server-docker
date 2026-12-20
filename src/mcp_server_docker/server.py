@@ -18,8 +18,10 @@ from mcp_server_docker.compose import (
     _compose_args,
     docker_compose,
     docker_compose_config,
+    docker_compose_down,
     docker_compose_logs,
     docker_compose_ps,
+    docker_compose_up,
 )
 from mcp_server_docker.containers import (
     _EXEC_TIMEOUT_LIMITS,
@@ -229,8 +231,10 @@ __all__ = [
     "docker_buildx_prune",
     "docker_compose",
     "docker_compose_config",
+    "docker_compose_down",
     "docker_compose_logs",
     "docker_compose_ps",
+    "docker_compose_up",
     "docker_container_exec",
     "docker_container_health",
     "docker_container_inspect",

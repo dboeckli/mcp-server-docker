@@ -12,6 +12,7 @@ from mcp_server_docker import output_schemas
 from mcp_server_docker.helpers import (
     _CLI_ENCODING,
     _bounded_log_output,
+    _bounded_text_result,
     _clamp,
     _parse_json_stream,
     _run_docker,
@@ -140,6 +141,8 @@ The following are guidelines for you to follow when interacting with Docker Tool
 
 _COMPOSE_TIMEOUT_LIMITS = (1, 3600)
 _COMPOSE_DEFAULT_TIMEOUT = 60
+_COMPOSE_UP_TIMEOUT_DEFAULT = 600
+_COMPOSE_DOWN_TIMEOUT_DEFAULT = 60
 
 
 def _compose_args(
@@ -254,3 +257,60 @@ def docker_compose_logs(
     )
     output = _run_compose(args, subcommand="logs", timeout=timeout)
     return _bounded_log_output(output.encode(_CLI_ENCODING, errors="replace"))
+
+
+@tool(
+    description="Start a Docker Compose project in detached mode",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=True
+    ),
+)
+def docker_compose_up(
+    files: Annotated[
+        list[str] | None, Field(description="Compose file paths (host paths)")
+    ] = None,
+    project: Annotated[str | None, Field(description="Compose project name")] = None,
+    services: Annotated[
+        list[str] | None, Field(description="Services to start")
+    ] = None,
+    build: Annotated[
+        bool, Field(description="Build images before starting containers")
+    ] = False,
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum Compose CLI run time in seconds (1-3600)")
+    ] = _COMPOSE_UP_TIMEOUT_DEFAULT,
+) -> dict[str, Any]:
+    timeout = _clamp(timeout_seconds, _COMPOSE_TIMEOUT_LIMITS)
+    args = _compose_args(files, project, "up", "-d")
+    if build:
+        args.append("--build")
+    args += services or []
+    output = _run_compose(args, subcommand="up", timeout=timeout)
+    return {"status": "started", **_bounded_text_result(output)}
+
+
+@tool(
+    description="Stop and remove a Docker Compose project",
+    annotations=ToolAnnotations(
+        destructive_hint=True, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_compose_down(
+    files: Annotated[
+        list[str] | None, Field(description="Compose file paths (host paths)")
+    ] = None,
+    project: Annotated[str | None, Field(description="Compose project name")] = None,
+    volumes: Annotated[
+        bool,
+        Field(description="Also remove named volumes declared in the Compose file"),
+    ] = False,
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum Compose CLI run time in seconds (1-3600)")
+    ] = _COMPOSE_DOWN_TIMEOUT_DEFAULT,
+) -> dict[str, Any]:
+    timeout = _clamp(timeout_seconds, _COMPOSE_TIMEOUT_LIMITS)
+    args = _compose_args(files, project, "down")
+    if volumes:
+        args.append("--volumes")
+    output = _run_compose(args, subcommand="down", timeout=timeout)
+    return {"status": "removed", **_bounded_text_result(output)}
