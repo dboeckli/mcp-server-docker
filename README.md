@@ -304,7 +304,8 @@ return at most the last 20 KiB of output.
 `docker_image_inspect`. `docker_container_health` returns a compact summary
 instead of the full inspect
 payload: state, health status with the last health log entry (its `output` is
-capped at 500 characters), restart count, exit code, `OOMKilled`,
+capped at 500 characters and ends with `… [truncated]` when cut), restart count,
+exit code, `OOMKilled`,
 start/finish timestamps, image and command. It builds a fresh response, so no
 environment value is included.
 `docker_container_processes` is the equivalent of `docker top`.
@@ -352,7 +353,8 @@ Every list tool returns a single JSON array. `docker_list_containers`,
 `docker_list_images` and `docker_list_volumes` accept `format`: the default
 `summary` returns a compact `docker ps`-style row (no health-check logs, nested
 image object, labels or digests), while `full` returns the inspect-level object
-with each health-check log entry capped at 500 characters. `docker_list_containers`
+with each health-check log entry capped at 500 characters (longer entries end
+with `… [truncated]`). `docker_list_containers`
 mirrors `docker ps`: without filters it returns the same containers as the CLI,
 and a `label` filter is sent in the CLI's map form. That matters on Docker Desktop
 hosts with the Kubernetes integration: the engine hides Kubernetes containers
