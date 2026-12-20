@@ -39,7 +39,8 @@ uv build
 - `src/mcp_server_docker/server.py` is the whole server: `@tool` registrations,
   prompt, resources and helpers. `output_schemas.py` serializes Docker models,
   `settings.py` implements the safety modes (read-only, no-destructive, per-tool
-  enable/disable lists); `redaction.py` redacts `Config.Env`.
+  enable/disable lists); `redaction.py` redacts `Config.Env` and resolved
+  Compose environment/build-arg values.
 - Settings are read at **import time** and tools are registered (or omitted) then.
   A safety mode removes tools entirely (they are not registered). To test
   another mode, spawn a new process.
@@ -70,7 +71,7 @@ uv build
 - `tests/test_output_schemas.py` exercises the real serializers with real docker
   models; `tests/test_recreate.py` uses `Mock(spec=Container)`.
 - `tests/test_settings.py` covers the safety-mode gating.
-- Tool counts are asserted in tests (44 total, 23 read-only, 33 without
+- Tool counts are asserted in tests (47 total, 26 read-only, 36 without
   destructive tools). Update them when adding/removing tools; also update
   `README.md` tool docs.
 - The `production_stdio` tests spawn `uv run mcp-server-docker`; they need a

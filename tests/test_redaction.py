@@ -1,4 +1,8 @@
-from mcp_server_docker.redaction import redact_env, redact_error
+from mcp_server_docker.redaction import (
+    redact_compose_config,
+    redact_env,
+    redact_error,
+)
 
 
 def test_redact_env_hides_values_without_mutating_input():
@@ -44,3 +48,58 @@ def test_redact_error_hides_windows_paths():
     assert redact_error(r"open C:\Users\me\.docker\config.json: denied") == (
         "open <redacted-path>: denied"
     )
+
+
+def test_redact_compose_config_hides_dict_and_list_values_without_mutating_input():
+    config = {
+        "name": "demo",
+        "services": {
+            "app": {
+                "image": "alpine",
+                "environment": {"SECRET": "abc", "EMPTY": None},
+                "build": {
+                    "context": ".",
+                    "args": {"BUILD_TOKEN": "xyz", "EMPTY_ARG": None},
+                },
+            },
+            "worker": {
+                "environment": ["TOKEN=a=b", "PLAIN", None],
+                "build": {"args": ["ARG_ONE=1", "ARG_NONE", None]},
+            },
+            "string-build": {"build": "."},
+            "scalar": "ignored",
+        },
+    }
+
+    redacted = redact_compose_config(config)
+
+    assert redacted["name"] == "demo"
+    assert redacted["services"]["app"]["environment"] == {
+        "SECRET": "<redacted>",
+        "EMPTY": None,
+    }
+    assert redacted["services"]["app"]["build"]["args"] == {
+        "BUILD_TOKEN": "<redacted>",
+        "EMPTY_ARG": None,
+    }
+    assert redacted["services"]["app"]["build"]["context"] == "."
+    assert redacted["services"]["worker"]["environment"] == [
+        "TOKEN=<redacted>",
+        "<redacted>",
+        None,
+    ]
+    assert redacted["services"]["worker"]["build"]["args"] == [
+        "ARG_ONE=<redacted>",
+        "<redacted>",
+        None,
+    ]
+    assert redacted["services"]["string-build"] == {"build": "."}
+    assert redacted["services"]["scalar"] == "ignored"
+    assert config["services"]["app"]["environment"]["SECRET"] == "abc"
+
+
+def test_redact_compose_config_handles_missing_or_invalid_services():
+    assert redact_compose_config({"name": "demo"}) == {"name": "demo"}
+    assert redact_compose_config({"services": ["not-a-map"]}) == {
+        "services": ["not-a-map"]
+    }

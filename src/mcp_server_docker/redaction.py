@@ -32,6 +32,32 @@ def redact_env(attrs: dict[str, Any]) -> dict[str, Any]:
     return redacted
 
 
+def _redact_compose_values(section: Any) -> Any:
+    if isinstance(section, dict):
+        return {
+            key: None if value is None else _REDACTED for key, value in section.items()
+        }
+    if isinstance(section, list):
+        return [None if entry is None else _redact_entry(entry) for entry in section]
+    return section
+
+
+def redact_compose_config(config: dict[str, Any]) -> dict[str, Any]:
+    redacted = copy.deepcopy(config)
+    services = redacted.get("services")
+    if not isinstance(services, dict):
+        return redacted
+    for service in services.values():
+        if not isinstance(service, dict):
+            continue
+        if "environment" in service:
+            service["environment"] = _redact_compose_values(service["environment"])
+        build = service.get("build")
+        if isinstance(build, dict) and "args" in build:
+            build["args"] = _redact_compose_values(build["args"])
+    return redacted
+
+
 def redact_error(message: str) -> str:
     """Remove host, socket, certificate paths and Docker env values from errors."""
     redacted = message

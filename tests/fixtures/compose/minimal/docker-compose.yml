@@ -1,0 +1,11 @@
+services:
+  app:
+    image: alpine:3.20
+    command: ["sleep", "60"]
+    environment:
+      SECRET_TOKEN: super-secret
+      EMPTY_VALUE:
+    build:
+      context: .
+      args:
+        BUILD_SECRET: build-secret
