@@ -4,7 +4,11 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
-from mcp_server_docker.helpers import _decode_cli_output, _one_shot_stats
+from mcp_server_docker.helpers import (
+    _bounded_text_result,
+    _decode_cli_output,
+    _one_shot_stats,
+)
 from mcp_server_docker.runtime import _client, app
 
 
@@ -16,7 +20,8 @@ from mcp_server_docker.runtime import _client, app
 )
 def container_logs(container_id: str, ctx: Context) -> str:
     container = _client(ctx).containers.get(container_id)
-    return _decode_cli_output(container.logs(tail=100))
+    raw = _decode_cli_output(container.logs(tail=100))
+    return _bounded_text_result(raw)["output"]
 
 
 @app.resource(

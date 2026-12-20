@@ -96,11 +96,11 @@ def docker_buildx_inspect(
     builder: Annotated[
         str | None, Field(description="Builder instance to inspect")
     ] = None,
-) -> str:
+) -> dict[str, Any]:
     args = ["buildx", "inspect"]
     if builder is not None:
         args += ["--builder", builder]
-    return _run_docker(*args, combine_stderr=True)
+    return _bounded_text_result(_run_docker(*args, combine_stderr=True))
 
 
 @tool(
@@ -135,7 +135,7 @@ def docker_buildx_logs(
         Literal["plain", "rawjson", "tty"],
         Field(description="Progress output type"),
     ] = "plain",
-) -> str:
+) -> dict[str, Any]:
     build_id = ref.rsplit("/", 1)[-1]
     if progress == "tty":
         raise RuntimeError("progress='tty' needs a terminal; use 'plain' or 'rawjson'")
@@ -143,7 +143,7 @@ def docker_buildx_logs(
     if builder is not None:
         args += ["--builder", builder]
     args += ["--progress", progress]
-    return _run_docker(*args, combine_stderr=True)
+    return _bounded_text_result(_run_docker(*args, combine_stderr=True))
 
 
 _BUILDX_BUILD_TIMEOUT_LIMITS = (1, 3600)

@@ -48,8 +48,8 @@ The differences that matter in practice:
 - **Buildx tooling:** builders, build history, cache usage, inspection and build logs.
 - **Read-only Compose tools:** project status, resolved redacted config and logs.
 - **Bounded, LLM-friendly output:** compact `summary` listings plus capped
-  container/Compose logs, attached-run output and build/pull progress with
-  `truncated`/`bytes` metadata.
+  container/Compose/Buildx logs and inspect text, attached-run output and
+  build/pull progress with `truncated`/`bytes` metadata.
 - **More read-only tools:** container health, processes, stats, events, disk
   usage, version, system info and a redacted daemon health probe.
 - **Safety modes** (`--read-only`, `--disable-destructive`) for gateway
@@ -272,7 +272,8 @@ The server exposes resource templates rather than enumerating currently-running 
 - `docker://containers/{container_id}/logs` (`text/plain`)
 - `docker://containers/{container_id}/stats` (`application/json`)
 
-Read either URI with a Docker container ID or name.
+Read either URI with a Docker container ID or name. Container log resources
+return at most the last 20 KiB of output.
 
 ## 🔨 Tools
 
@@ -373,7 +374,8 @@ from unfiltered listings but reveals them for a `label` filter, so
 
 `docker_image_inspect` replaces environment values with `<redacted>`.
 `docker_image_history` is not redacted: layer `CreatedBy` commands can contain
-secrets baked into the image.
+secrets baked into the image. It returns the layer list as structured JSON and
+is not byte-capped.
 
 `docker_build_image` streams the build log through a bounded tail (last 20 KiB).
 `logs` keeps the last 200 chunks and the response adds `logs_truncated` and
@@ -410,16 +412,15 @@ crash a tool on Windows.
 `docker_buildx_logs` accepts `progress="plain"` and `progress="rawjson"`. The
 `tty` mode needs a terminal, which a stdio MCP server never has, so the tool
 rejects it with an explanatory error instead of calling the CLI.
-`docker_buildx_logs` and `docker_buildx_inspect` return the CLI text as-is;
-unlike `docker_fetch_container_logs` and `docker_compose_logs`, they do not
-apply the 20 KiB cap or `{truncated, bytes}` metadata.
+`docker_buildx_logs` and `docker_buildx_inspect` return `{output, truncated,
+bytes}` with the last 20 KiB of CLI output, matching the bounded text tools.
 
 `docker_buildx_du` reports one entry per builder with `builder`, `current`,
 `shared`, `private`, `reclaimable` and `total`. `verbose=true` adds `records`
 with the individual cache entries from `docker buildx du --format json`; a
 failing builder carries an `error` entry. `docker_buildx_history` returns the
 JSON objects from `docker buildx history ls --format json` (optionally scoped
-to one `builder`).
+to one `builder`) as a structured list and is not byte-capped.
 
 `docker_buildx_build` starts a Buildx build and returns `ref` (the build
 reference from `buildx.build.ref`), `output` (the bounded output tail),

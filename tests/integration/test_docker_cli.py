@@ -6,15 +6,17 @@ import mcp_server_docker.server as server_module
 @pytest.mark.integration
 def test_buildx_logs_returns_logs_for_full_ref(build_record):
     logs = server_module.docker_buildx_logs(build_record["ref"])
-    assert logs.strip()
-    assert "hello.txt" in logs
+    assert logs["output"].strip()
+    assert "hello.txt" in logs["output"]
+    assert logs["truncated"] is False
 
 
 @pytest.mark.integration
 def test_buildx_logs_returns_logs_for_bare_id(build_record):
     logs = server_module.docker_buildx_logs(build_record["build_id"])
-    assert logs.strip()
-    assert "hello.txt" in logs
+    assert logs["output"].strip()
+    assert "hello.txt" in logs["output"]
+    assert logs["truncated"] is False
 
 
 @pytest.mark.integration
@@ -44,4 +46,5 @@ def test_buildx_du_reports_the_current_builder(build_record):
 @pytest.mark.integration
 def test_buildx_inspect_returns_builder_details(buildx_history_ready):
     output = server_module.docker_buildx_inspect()
-    assert "Driver:" in output
+    assert "Driver:" in output["output"]
+    assert output["truncated"] is False
