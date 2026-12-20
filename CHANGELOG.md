@@ -3,7 +3,7 @@
 Notable changes in this fork. Older releases are documented on
 [GitHub Releases](https://github.com/dboeckli/mcp-server-docker/releases).
 
-## [Unreleased]
+## [0.17.0] - 2026-12-20
 
 ### Added
 
@@ -18,6 +18,12 @@ Notable changes in this fork. Older releases are documented on
   `triage-labels.md`, `domain.md`), `## Agent skills` block in `AGENTS.md`,
   `GLOSSARY.md` and `docs/adr/`. Triage roles map `ready-for-agent` to the
   existing `ready` label.
+
+### Packaging
+
+- PyPI package `mcp-server-docker-dboeckli==0.17.0`
+- Container image `ghcr.io/dboeckli/mcp-server-docker:0.17.0` for `linux/amd64`
+  and `linux/arm64`
 
 ## [0.16.0] - 2026-12-20
 
