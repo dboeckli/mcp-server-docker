@@ -3,6 +3,52 @@
 Notable changes in this fork. Older releases are documented on
 [GitHub Releases](https://github.com/dboeckli/mcp-server-docker/releases).
 
+## [0.16.0] - 2026-12-20
+
+### Added
+
+- Compose lifecycle and image tools: `docker_compose_up` (detached, optional
+  `services`/`build`, timeout), `docker_compose_down` (opt-in `volumes`,
+  destructive), and `docker_compose_pull` (optional `services`, bounded
+  timeout/output).
+- Docker tools: `docker_network_prune`, `docker_network_connect`,
+  `docker_network_disconnect`, `docker_image_tag`, `docker_container_commit`,
+  and `docker_container_pause`/`docker_container_unpause`.
+- Prune filters (`label`, `until`) for container, image, volume and network
+  prune tools; `docker_image_prune` also accepts `all=true` for non-dangling
+  unused images.
+- `docker_push_image` streams progress into `{output, truncated, bytes}` and
+  enforces `timeout_seconds`; Compose CLI tools accept `timeout_seconds`.
+- Extended `docker_compose_config` redaction for labels, command/entrypoint,
+  secret references/definitions and `x-*` extension strings.
+- Tool counts are now 57 total / 26 read-only / 42 without destructive tools.
+
+### Fixed
+
+- Global error redaction in the shared tool wrapper (credentials, sockets,
+  certificate paths and `DOCKER_*` values).
+- Destructive gating tightened: `docker_build_image` and
+  `docker_container_exec` are annotated destructive and absent under
+  `--disable-destructive`/`--read-only`.
+- Bounded remaining output paths (Buildx logs/inspect, container logs resource),
+  consistent health-log truncation marker, Buildx du per-builder JSON errors,
+  sub-second events window, Compose log tail clamping, and explicit detach /
+  auto_remove rejection in recreate preserve mode.
+- Documentation and hooks aligned; upstream tracking removed; README Buildx tool
+  list completed.
+
+### Tooling
+
+- Added issue templates (`new-tool`, `bug`, `docs-chore`) with mandatory
+  checklists, plus the `ready` Definition-of-Ready label workflow for agents.
+
+### Packaging
+
+- PyPI package `mcp-server-docker-dboeckli==0.16.0`
+- Container image `ghcr.io/dboeckli/mcp-server-docker:0.16.0` for `linux/amd64`
+  and `linux/arm64`
+- MCP Registry entry `io.github.dboeckli/mcp-server-docker`
+
 ## [0.15.1] - 2026-12-20
 
 ### Fixed
