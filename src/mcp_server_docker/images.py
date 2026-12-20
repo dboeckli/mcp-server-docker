@@ -53,6 +53,9 @@ def docker_list_images(
 _PULL_IMAGE_TIMEOUT_LIMITS = (1, 3600)
 
 
+_PUSH_IMAGE_TIMEOUT_LIMITS = (1, 3600)
+
+
 _BUILD_IMAGE_TIMEOUT_LIMITS = (1, 3600)
 
 
@@ -111,9 +114,36 @@ def docker_push_image(
     ctx: Context[AppContext],
     repository: Annotated[str, Field(description="Image repository")],
     tag: Annotated[str | None, Field(description="Image tag")] = "latest",
-) -> dict[str, str | None]:
-    _client(ctx).images.push(repository, tag=tag)
-    return {"status": "pushed", "repository": repository, "tag": tag}
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum push time in seconds (1-3600)")
+    ] = 1800,
+) -> dict[str, Any]:
+    client = _client(ctx)
+    buffer = _TailBuffer()
+    timeout = _clamp(timeout_seconds, _PUSH_IMAGE_TIMEOUT_LIMITS)
+
+    def consume() -> dict[str, Any]:
+        _consume_stream(
+            lambda: client.api.push(repository, tag=tag, stream=True, decode=True),
+            buffer,
+            "docker push",
+        )
+        return buffer.snapshot()
+
+    def timeout_message() -> str:
+        return (
+            f"docker push timed out after {timeout}s; "
+            "it may still be running in the daemon\n"
+            f"{_tail_text(buffer)}"
+        )
+
+    progress = _run_stream_with_timeout(consume, timeout, timeout_message)
+    return {
+        "status": "pushed",
+        "repository": repository,
+        "tag": tag,
+        "progress": progress,
+    }
 
 
 @tool(

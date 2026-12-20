@@ -87,10 +87,6 @@ class Images(Collection):
         self.calls.append(("images.pull", (repository, kwargs)))
         return Object(self.calls)
 
-    def push(self, repository, **kwargs):
-        self.calls.append(("images.push", (repository, kwargs)))
-        return []
-
     def build(self, **kwargs):
         self.calls.append(("images.build", kwargs))
         return Object(self.calls), [{"stream": "built"}]
@@ -124,6 +120,8 @@ class Api:
         self.build_stream: Any = None
         self.pull_chunks: list[dict[str, Any]] = []
         self.pull_stream: Any = None
+        self.push_chunks: list[dict[str, Any]] = []
+        self.push_stream: Any = None
 
     def _url(self, path: str) -> str:
         return f"http://docker{path}"
@@ -160,6 +158,12 @@ class Api:
         self.calls.append(("api.pull", (repository, kwargs)))
         return (
             self.pull_stream if self.pull_stream is not None else iter(self.pull_chunks)
+        )
+
+    def push(self, repository: str, **kwargs: Any) -> Any:
+        self.calls.append(("api.push", (repository, kwargs)))
+        return (
+            self.push_stream if self.push_stream is not None else iter(self.push_chunks)
         )
 
     def get(
@@ -1293,6 +1297,42 @@ async def test_compose_logs_clamps_tail(server, docker_cli, tail, expected):
     ]
 
 
+@pytest.mark.parametrize(
+    ("tool", "subcommand"),
+    [
+        ("docker_compose_ps", "ps"),
+        ("docker_compose_config", "config"),
+        ("docker_compose_logs", "logs"),
+    ],
+)
+@pytest.mark.anyio
+async def test_compose_cli_timeout_reports_clear_error(
+    server, docker_cli, tool, subcommand
+):
+    docker_cli.responses.append(subprocess.TimeoutExpired(["docker"], 1))
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(tool, {"timeout_seconds": 1})
+    assert result.is_error
+    assert f"docker compose {subcommand} timed out after 1s" in result.content[0].text
+
+
+@pytest.mark.parametrize(
+    ("tool", "stdout"),
+    [
+        ("docker_compose_ps", "[]\n"),
+        ("docker_compose_config", "{}\n"),
+        ("docker_compose_logs", ""),
+    ],
+)
+@pytest.mark.anyio
+async def test_compose_cli_clamps_timeout(server, docker_cli, tool, stdout):
+    async with Client(server, raise_exceptions=True) as client:
+        for requested, expected in ((0, 1), (9999, 3600)):
+            docker_cli.responses.append(FakeProcess(stdout=stdout))
+            await client.call_tool(tool, {"timeout_seconds": requested})
+            assert docker_cli.kwargs[-1]["timeout"] == expected
+
+
 @pytest.mark.anyio
 async def test_image_inspect_redacts_env_and_image_history_returns_layers(
     server, docker_client
@@ -1854,8 +1894,22 @@ async def test_image_network_and_volume_call_semantics(server, docker_client):
             {"tag": "3.20", "stream": True, "decode": True},
         )
         assert docker_client.call("images.get") == "alpine:3.20"
-        await client.call_tool("docker_push_image", {"repository": "alpine"})
-        assert docker_client.call("images.push") == ("alpine", {"tag": "latest"})
+        docker_client.api.push_chunks = [{"status": "Pushing", "id": "latest"}]
+        push = await client.call_tool("docker_push_image", {"repository": "alpine"})
+        assert push.structured_content == {
+            "status": "pushed",
+            "repository": "alpine",
+            "tag": "latest",
+            "progress": {
+                "output": "Pushing latest\n",
+                "truncated": False,
+                "bytes": len("Pushing latest\n"),
+            },
+        }
+        assert docker_client.call("api.push") == (
+            "alpine",
+            {"tag": "latest", "stream": True, "decode": True},
+        )
         docker_client.api.build_chunks = [{"stream": "built\n"}]
         build = await client.call_tool(
             "docker_build_image",
@@ -1921,6 +1975,43 @@ async def test_pull_image_reports_stream_error_with_tail(server, docker_client):
     message = result.content[0].text
     assert "manifest unknown" in message
     assert "Pulling fs layer abc" in message
+
+
+@pytest.mark.anyio
+async def test_push_image_reports_stream_error_with_tail(server, docker_client):
+    docker_client.api.push_chunks = [
+        {"status": "Pushing", "id": "abc"},
+        {"error": "denied: requested access to the resource is denied"},
+    ]
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_push_image", {"repository": "alpine"})
+    assert result.is_error
+    message = result.content[0].text
+    assert "denied" in message
+    assert "Pushing abc" in message
+
+
+@pytest.mark.anyio
+async def test_push_image_times_out_with_tail(server, docker_client):
+    release = threading.Event()
+
+    def stream():
+        yield {"status": "Pushing", "id": "abc"}
+        release.wait()
+
+    docker_client.api.push_stream = stream()
+    try:
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "docker_push_image",
+                {"repository": "alpine", "timeout_seconds": 0},
+            )
+    finally:
+        release.set()
+    assert result.is_error
+    message = result.content[0].text
+    assert "docker push timed out after 1s" in message
+    assert "Pushing abc" in message
 
 
 @pytest.mark.anyio

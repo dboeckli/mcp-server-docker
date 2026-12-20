@@ -1,6 +1,7 @@
 """Docker Compose prompt and read-only inspection tools."""
 
 import json
+import subprocess
 from typing import Annotated, Any
 
 from mcp.server.mcpserver import Context
@@ -137,6 +138,10 @@ The following are guidelines for you to follow when interacting with Docker Tool
 """
 
 
+_COMPOSE_TIMEOUT_LIMITS = (1, 3600)
+_COMPOSE_DEFAULT_TIMEOUT = 60
+
+
 def _compose_args(
     files: list[str] | None,
     project: str | None,
@@ -148,6 +153,15 @@ def _compose_args(
     if project is not None:
         args += ["-p", project]
     return [*args, *subcommand]
+
+
+def _run_compose(args: list[str], *, subcommand: str, timeout: int) -> str:
+    try:
+        return _run_docker(*args, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"docker compose {subcommand} timed out after {timeout}s"
+        ) from exc
 
 
 @tool(
@@ -164,11 +178,15 @@ def docker_compose_ps(
     all: Annotated[
         bool, Field(description="Show all containers, including stopped ones")
     ] = False,
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum Compose CLI run time in seconds (1-3600)")
+    ] = _COMPOSE_DEFAULT_TIMEOUT,
 ) -> list[dict[str, Any]]:
     args = _compose_args(files, project, "ps", "--format", "json")
     if all:
         args.append("--all")
-    return _parse_json_stream(_run_docker(*args))
+    timeout = _clamp(timeout_seconds, _COMPOSE_TIMEOUT_LIMITS)
+    return _parse_json_stream(_run_compose(args, subcommand="ps", timeout=timeout))
 
 
 @tool(
@@ -185,8 +203,16 @@ def docker_compose_config(
         list[str] | None, Field(description="Compose file paths (host paths)")
     ] = None,
     project: Annotated[str | None, Field(description="Compose project name")] = None,
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum Compose CLI run time in seconds (1-3600)")
+    ] = _COMPOSE_DEFAULT_TIMEOUT,
 ) -> dict[str, Any]:
-    output = _run_docker(*_compose_args(files, project, "config", "--format", "json"))
+    timeout = _clamp(timeout_seconds, _COMPOSE_TIMEOUT_LIMITS)
+    output = _run_compose(
+        _compose_args(files, project, "config", "--format", "json"),
+        subcommand="config",
+        timeout=timeout,
+    )
     try:
         payload = json.loads(output)
     except json.JSONDecodeError as exc:
@@ -217,10 +243,14 @@ def docker_compose_logs(
         int,
         Field(description="Number of lines to show from the end (1-10000)"),
     ] = 100,
+    timeout_seconds: Annotated[
+        int, Field(description="Maximum Compose CLI run time in seconds (1-3600)")
+    ] = _COMPOSE_DEFAULT_TIMEOUT,
 ) -> dict[str, Any]:
     tail = _clamp(tail, _COMPOSE_LOG_TAIL_LIMITS)
+    timeout = _clamp(timeout_seconds, _COMPOSE_TIMEOUT_LIMITS)
     args = _compose_args(
         files, project, "logs", "--no-color", "--tail", str(tail), *(services or [])
     )
-    output = _run_docker(*args)
+    output = _run_compose(args, subcommand="logs", timeout=timeout)
     return _bounded_log_output(output.encode(_CLI_ENCODING, errors="replace"))
