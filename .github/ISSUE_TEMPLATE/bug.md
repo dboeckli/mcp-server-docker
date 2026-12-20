@@ -6,6 +6,8 @@ labels: bug
 assignees: ""
 ---
 
+<!-- Definition of Ready: after Pocock/grill review, add the `ready` label once scope, checklist and acceptance criteria are complete. -->
+
 ## Problem
 
 <!-- What is broken, and what did you expect instead? -->

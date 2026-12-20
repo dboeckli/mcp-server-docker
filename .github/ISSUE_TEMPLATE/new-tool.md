@@ -6,6 +6,8 @@ labels: enhancement, area:mcp
 assignees: ""
 ---
 
+<!-- Definition of Ready: after Pocock/grill review, add the `ready` label once scope, checklist and acceptance criteria are complete. -->
+
 ## Proposal
 
 <!-- What should be added and why? Include tool name, purpose and read-only vs destructive behavior. -->
