@@ -53,3 +53,12 @@ def test_compose_up_and_down_with_lifecycle_fixture(docker_daemon):
         server_module.docker_compose_ps(files=[str(LIFECYCLE_FILE)], project=project)
         == []
     )
+
+
+@pytest.mark.integration
+def test_compose_pull_with_lifecycle_fixture(docker_daemon):
+    result = server_module.docker_compose_pull(
+        files=[str(LIFECYCLE_FILE)], project="mcp-server-docker-it-pull"
+    )
+    assert result["status"] == "pulled"
+    assert result["truncated"] is False

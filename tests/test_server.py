@@ -1429,6 +1429,38 @@ async def test_compose_down_passes_options_and_bounds_output(server, docker_cli)
     assert docker_cli.kwargs[-1]["timeout"] == 20
 
 
+@pytest.mark.anyio
+async def test_compose_pull_passes_options_and_bounds_output(server, docker_cli):
+    docker_cli.responses.append(FakeProcess(stdout="pulled\n"))
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_compose_pull",
+            {
+                "files": ["compose.yml"],
+                "project": "demo",
+                "services": ["web", "db"],
+                "timeout_seconds": 40,
+            },
+        )
+    assert result.structured_content == {
+        "status": "pulled",
+        "output": "pulled\n",
+        "truncated": False,
+        "bytes": len("pulled\n"),
+    }
+    assert docker_cli.calls[-1][1:] == [
+        "compose",
+        "-f",
+        "compose.yml",
+        "-p",
+        "demo",
+        "pull",
+        "web",
+        "db",
+    ]
+    assert docker_cli.kwargs[-1]["timeout"] == 40
+
+
 @pytest.mark.parametrize(
     ("tool", "subcommand"),
     [
@@ -1437,6 +1469,7 @@ async def test_compose_down_passes_options_and_bounds_output(server, docker_cli)
         ("docker_compose_logs", "logs"),
         ("docker_compose_up", "up"),
         ("docker_compose_down", "down"),
+        ("docker_compose_pull", "pull"),
     ],
 )
 @pytest.mark.anyio
@@ -1458,6 +1491,7 @@ async def test_compose_cli_timeout_reports_clear_error(
         ("docker_compose_logs", ""),
         ("docker_compose_up", ""),
         ("docker_compose_down", ""),
+        ("docker_compose_pull", ""),
     ],
 )
 @pytest.mark.anyio
@@ -1922,7 +1956,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 53
+        assert len(tools.tools) == 54
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -1946,6 +1980,12 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
         assert not compose_down_tool.annotations.read_only_hint
         assert compose_down_tool.annotations.destructive_hint is True
         assert compose_down_tool.annotations.open_world_hint is False
+        compose_pull_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_compose_pull"
+        )
+        assert not compose_pull_tool.annotations.read_only_hint
+        assert compose_pull_tool.annotations.destructive_hint is False
+        assert compose_pull_tool.annotations.open_world_hint is True
         for name in ("docker_network_connect", "docker_network_disconnect"):
             network_tool = next(tool for tool in tools.tools if tool.name == name)
             assert not network_tool.annotations.read_only_hint
@@ -2570,11 +2610,12 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 53
+    assert len(tools.tools) == 54
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
     assert "docker_compose_up" in {tool.name for tool in tools.tools}
+    assert "docker_compose_pull" in {tool.name for tool in tools.tools}
     assert "docker_image_tag" in {tool.name for tool in tools.tools}
     assert "docker_network_prune" in {tool.name for tool in tools.tools}
 
@@ -2619,6 +2660,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_container_exec",
         "docker_compose_up",
         "docker_compose_down",
+        "docker_compose_pull",
         "docker_network_connect",
         "docker_network_disconnect",
         "docker_image_tag",
@@ -2658,9 +2700,10 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 38
+    assert len(names) == 39
     assert "docker_compose_ps" in names
     assert "docker_compose_up" in names
+    assert "docker_compose_pull" in names
     assert "docker_image_tag" in names
     assert "docker_network_connect" in names
     assert "docker_network_disconnect" in names
