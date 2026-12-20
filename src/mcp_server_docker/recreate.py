@@ -11,13 +11,12 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from mcp_server_docker import output_schemas
-from mcp_server_docker.helpers import _normalize_ports
+from mcp_server_docker.helpers import _normalize_ports, _run_result
 from mcp_server_docker.models import (
     AutoRemove,
     ContainerCommand,
     ContainerID,
     ContainerLabels,
-    Detach,
     Entrypoint,
     Environment,
     ImageName,
@@ -132,12 +131,14 @@ def _build_recreate_payload(container: Container, image: str) -> dict[str, Any]:
     return payload
 
 
-def _reject_preserve_overrides(**overrides: Any) -> None:
+def _reject_preserve_overrides(*, detach: bool | None = None, **overrides: Any) -> None:
     provided = sorted(
         name
         for name, value in overrides.items()
         if value is not None and value is not False
     )
+    if detach is not None:
+        provided = sorted([*provided, "detach"])
     if provided:
         raise ValueError(
             "preserve_configuration uses the inspected container configuration; "
@@ -275,7 +276,14 @@ def docker_recreate_container(
     image: ImageName | None = None,
     container_id: ContainerID | None = None,
     name: Annotated[str | None, Field(description="Container name")] = None,
-    detach: Detach = True,
+    detach: Annotated[
+        bool | None,
+        Field(
+            description=(
+                "Run container in the background (default true; legacy mode only)"
+            )
+        ),
+    ] = None,
     entrypoint: Entrypoint = None,
     command: ContainerCommand = None,
     network: NetworkName = None,
@@ -308,6 +316,7 @@ def docker_recreate_container(
                 "preserve_configuration accepts either container_id or name, not both"
             )
         _reject_preserve_overrides(
+            detach=detach,
             entrypoint=entrypoint,
             command=command,
             network=network,
@@ -320,21 +329,21 @@ def docker_recreate_container(
         return _recreate_existing_container(client, target, image)
     if image is None:
         raise ValueError("image is required unless preserve_configuration is enabled")
+    effective_detach = True if detach is None else detach
     old = client.containers.get(target)
     old.stop()
     old.remove()
-    return output_schemas.docker_to_dict(
-        client.containers.run(
-            image=image,
-            detach=detach,
-            name=name,
-            entrypoint=entrypoint,
-            command=command,
-            network=network,
-            environment=environment,
-            ports=_normalize_ports(ports),
-            volumes=volumes,
-            labels=labels,
-            auto_remove=auto_remove,
-        )
+    result = client.containers.run(
+        image=image,
+        detach=effective_detach,
+        name=name,
+        entrypoint=entrypoint,
+        command=command,
+        network=network,
+        environment=environment,
+        ports=_normalize_ports(ports),
+        volumes=volumes,
+        labels=labels,
+        auto_remove=auto_remove,
     )
+    return _run_result(result, detach=effective_detach)

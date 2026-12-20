@@ -334,13 +334,15 @@ split on newlines into `logs`, together with `truncated` and the original byte
 count (`bytes`); invalid UTF-8 is replaced.
 
 `docker_recreate_container` keeps its original stop/remove/run behaviour by
-default. With `preserve_configuration=true` it rebuilds the container from its
-inspected configuration instead: environment, mounts/volume identity, networks,
-ports, labels, healthcheck and restart policy are preserved, the replacement
-image is checked before anything is removed, and the original configuration is
-restored if creating the replacement fails. In that mode pass only
-`container_id`/`name` and optionally `image` (omitted `image` reuses the current
-one); explicit overrides are rejected. The preserve-mode result has status
+default; with `detach=false` it returns the same `{mode, output, truncated,
+bytes}` attached-run shape as `docker_run_container`. With
+`preserve_configuration=true` it rebuilds the container from its inspected
+configuration instead: environment, mounts/volume identity, networks, ports,
+labels, healthcheck and restart policy are preserved, the replacement image is
+checked before anything is removed, and the original configuration is restored
+if creating the replacement fails. In that mode pass only `container_id`/`name`
+and optionally `image` (omitted `image` reuses the current one); explicit
+overrides, including `detach`, are rejected. The preserve-mode result has status
 `recreated` and adds `recreated_from` (the original container ID),
 `configuration_preserved: true` and `compose_managed` (whether the container
 carried a Compose project label).
