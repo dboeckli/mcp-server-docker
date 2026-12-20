@@ -87,6 +87,52 @@ def docker_network_inspect(
 
 
 @tool(
+    description="Connect a Docker container to a network",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_network_connect(
+    ctx: Context[AppContext],
+    network_id: Annotated[str, Field(description="Network ID or name")],
+    container_id: Annotated[str, Field(description="Container ID or name")],
+    aliases: Annotated[
+        list[str] | None, Field(description="Aliases for the container on this network")
+    ] = None,
+    driver_opt: Annotated[
+        dict[str, str] | None, Field(description="Driver options for the endpoint")
+    ] = None,
+) -> dict[str, str]:
+    network = _client(ctx).networks.get(network_id)
+    options: dict[str, Any] = {}
+    if aliases is not None:
+        options["aliases"] = aliases
+    if driver_opt is not None:
+        options["driver_opt"] = driver_opt
+    network.connect(container_id, **options)
+    return {"status": "connected", "network": network_id, "container": container_id}
+
+
+@tool(
+    description="Disconnect a Docker container from a network",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_network_disconnect(
+    ctx: Context[AppContext],
+    network_id: Annotated[str, Field(description="Network ID or name")],
+    container_id: Annotated[str, Field(description="Container ID or name")],
+    force: Annotated[
+        bool, Field(description="Force the container to disconnect")
+    ] = False,
+) -> dict[str, str]:
+    network = _client(ctx).networks.get(network_id)
+    network.disconnect(container_id, force=force)
+    return {"status": "disconnected", "network": network_id, "container": container_id}
+
+
+@tool(
     description="List Docker volumes",
     annotations=ToolAnnotations(
         read_only_hint=True, idempotent_hint=True, open_world_hint=False
