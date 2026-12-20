@@ -1169,6 +1169,28 @@ async def test_compose_logs_passes_options_and_bounds_output(server, docker_cli)
             "100",
         ]
 
+        docker_cli.responses.append(FakeProcess(stdout=""))
+        await client.call_tool("docker_compose_logs", {"files": ["compose.yml"]})
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "-f",
+            "compose.yml",
+            "logs",
+            "--no-color",
+            "--tail",
+            "100",
+        ]
+
+        docker_cli.responses.append(FakeProcess(stdout=""))
+        await client.call_tool("docker_compose_logs", {})
+        assert docker_cli.calls[-1][1:] == [
+            "compose",
+            "logs",
+            "--no-color",
+            "--tail",
+            "100",
+        ]
+
 
 @pytest.mark.anyio
 async def test_image_inspect_redacts_env_and_image_history_returns_layers(

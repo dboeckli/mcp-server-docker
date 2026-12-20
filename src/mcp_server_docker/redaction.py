@@ -59,7 +59,11 @@ def redact_compose_config(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def redact_error(message: str) -> str:
-    """Remove host, socket, certificate paths and Docker env values from errors."""
+    """Remove host, socket, certificate paths and Docker env values from errors.
+
+    Docker env values shorter than four characters are kept to avoid replacing
+    ordinary error text such as small numbers.
+    """
     redacted = message
     for name, value in os.environ.items():
         if name.startswith(_ENV_PREFIX) and len(value) >= _MIN_ENV_VALUE_LENGTH:
