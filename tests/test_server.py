@@ -1759,6 +1759,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
         assert "container_id" not in recreated
         assert "resolved_container_id" not in recreated
         assert recreated["detach"] is True
+        assert recreated["auto_remove"] is False
         await client.call_tool("docker_start_container", {"container_id": "x"})
         assert docker_client.calls[-2:] == [
             ("containers.get", "x"),

@@ -344,7 +344,8 @@ labels, healthcheck and restart policy are preserved, the replacement image is
 checked before anything is removed, and the original configuration is restored
 if creating the replacement fails. In that mode pass only `container_id`/`name`
 and optionally `image` (omitted `image` reuses the current one); explicit
-overrides, including `detach`, are rejected. The preserve-mode result has status
+overrides, including `detach` and `auto_remove`, are rejected. The preserve-mode
+result has status
 `recreated` and adds `recreated_from` (the original container ID),
 `configuration_preserved: true` and `compose_managed` (whether the container
 carried a Compose project label).
