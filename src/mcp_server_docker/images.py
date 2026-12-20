@@ -119,7 +119,7 @@ def docker_push_image(
 @tool(
     description="Build a Docker image from a Dockerfile",
     annotations=ToolAnnotations(
-        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+        destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
 def docker_build_image(
