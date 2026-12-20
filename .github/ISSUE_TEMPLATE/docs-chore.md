@@ -6,7 +6,7 @@ labels: documentation
 assignees: ""
 ---
 
-<!-- Definition of Ready: after Pocock/grill review, add the `ready` label once scope, checklist and acceptance criteria are complete. -->
+<!-- Definition of Ready: after Pocock/grill review, add the `ready` label (the `ready-for-agent` triage role; see `docs/agents/triage-labels.md`) once scope, checklist and acceptance criteria are complete. -->
 
 ## Problem / Goal
 
