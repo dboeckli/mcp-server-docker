@@ -12,10 +12,11 @@
 msg_file="$1"
 [ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
 
+script_dir=$(dirname "$0")
+. "$script_dir/attribution-pattern.sh"
+
 tmp="$(mktemp)"
-grep -v -iE '^[[:space:]]*(co-authored-by|co-authored by|assisted-by|assisted by)[[:space:]]*:' "$msg_file" \
-	| grep -v -iE 'generated with .*(claude|opencode|cursor|codex|copilot|chatgpt|aider|gemini|windsurf|zed|gpt)' \
-	| grep -v -E '^[[:space:]]*🤖' > "$tmp" || true
+grep -v -iE "$ATTRIBUTION_PATTERN" "$msg_file" > "$tmp" || true
 cat "$tmp" > "$msg_file"
 rm -f "$tmp"
 

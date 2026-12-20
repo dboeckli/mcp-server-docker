@@ -2315,6 +2315,30 @@ async def test_container_health_reports_unhealthy_with_last_log(server, docker_c
 
 
 @pytest.mark.anyio
+async def test_container_health_caps_last_log_output(server, docker_client):
+    container = _container(
+        docker_client.calls,
+        {
+            "Config": {"Image": "api:2", "Cmd": ["python", "-m", "api"]},
+            "State": {
+                "Status": "running",
+                "Running": True,
+                "Health": {
+                    "Status": "unhealthy",
+                    "Log": [{"ExitCode": 1, "Output": "x" * 600}],
+                },
+            },
+        },
+    )
+    docker_client.containers.get = lambda _cid: container
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_container_health", {"container_id": "abc123"}
+        )
+    assert result.structured_content["health"]["last_log"]["output"] == "x" * 500
+
+
+@pytest.mark.anyio
 async def test_container_health_handles_non_running_container_without_health(
     server, docker_client
 ):
