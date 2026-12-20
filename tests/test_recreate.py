@@ -7,6 +7,7 @@ import pytest
 from docker.errors import DockerException, ImageNotFound, NotFound
 from docker.models.containers import Container
 
+import mcp_server_docker.recreate as recreate_module
 import mcp_server_docker.server as server_module
 from mcp_server_docker.server import (
     _build_recreate_payload,
@@ -121,7 +122,7 @@ def test_existing_mount_target_is_not_duplicated():
 
 
 @patch(
-    "mcp_server_docker.server.docker_to_dict",
+    "mcp_server_docker.output_schemas.docker_to_dict",
     return_value={"status": "recreated", "configuration_preserved": True},
 )
 def test_recreate_success_preserves_running_state(converter: Mock):
@@ -143,7 +144,10 @@ def test_recreate_success_preserves_running_state(converter: Mock):
     converter.assert_called_once()
 
 
-@patch("mcp_server_docker.server.docker_to_dict", return_value={"status": "recreated"})
+@patch(
+    "mcp_server_docker.output_schemas.docker_to_dict",
+    return_value={"status": "recreated"},
+)
 def test_recreate_preserves_stopped_state(converter: Mock):
     original = _mock_container(running=False)
     replacement = _mock_container(running=False)
@@ -159,7 +163,10 @@ def test_recreate_preserves_stopped_state(converter: Mock):
     converter.assert_called_once()
 
 
-@patch("mcp_server_docker.server.docker_to_dict", return_value={"status": "recreated"})
+@patch(
+    "mcp_server_docker.output_schemas.docker_to_dict",
+    return_value={"status": "recreated"},
+)
 def test_auto_remove_container_can_disappear_during_stop(converter: Mock):
     original = _mock_container(running=True)
     original.attrs["HostConfig"]["AutoRemove"] = True
@@ -285,7 +292,8 @@ def test_recreate_without_image_reuses_the_inspected_image():
     client.api.create_container_from_config.return_value = {"Id": replacement.id}
 
     with patch(
-        "mcp_server_docker.server.docker_to_dict", return_value={"status": "recreated"}
+        "mcp_server_docker.output_schemas.docker_to_dict",
+        return_value={"status": "recreated"},
     ):
         _recreate_existing_container(client, "example-container")
 
@@ -295,7 +303,7 @@ def test_recreate_without_image_reuses_the_inspected_image():
 @pytest.fixture
 def fake_client(monkeypatch):
     client = Mock()
-    monkeypatch.setattr(server_module, "_client", lambda _ctx: client)
+    monkeypatch.setattr(recreate_module, "_client", lambda _ctx: client)
     return client
 
 
@@ -306,7 +314,7 @@ def test_preserve_mode_dispatches_to_inspected_recreate(fake_client, monkeypatch
         calls.update(client=client, target=target, image=image)
         return {"status": "recreated", "configuration_preserved": True}
 
-    monkeypatch.setattr(server_module, "_recreate_existing_container", recreate)
+    monkeypatch.setattr(recreate_module, "_recreate_existing_container", recreate)
 
     result = server_module.docker_recreate_container(
         None,
