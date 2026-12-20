@@ -227,6 +227,27 @@ def docker_build_image(
 
 
 @tool(
+    description="Tag an existing Docker image",
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_image_tag(
+    ctx: Context[AppContext],
+    image: Annotated[str, Field(description="Image ID or name")],
+    repository: Annotated[str, Field(description="Target repository")],
+    tag: Annotated[
+        str | None, Field(description="Target tag (defaults to latest)")
+    ] = None,
+) -> dict[str, Any]:
+    client = _client(ctx)
+    repo, embedded_tag = parse_repository_tag(repository)
+    effective_tag = tag or embedded_tag or "latest"
+    client.images.get(image).tag(repo, tag=effective_tag)
+    return output_schemas.docker_to_dict(client.images.get(f"{repo}:{effective_tag}"))
+
+
+@tool(
     description="Remove a Docker image",
     annotations=ToolAnnotations(
         destructive_hint=True, idempotent_hint=False, open_world_hint=False

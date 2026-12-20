@@ -50,6 +50,10 @@ class Object:
     def disconnect(self, container, **kwargs):
         self.calls.append(("object.disconnect", (container, kwargs)))
 
+    def tag(self, repository, **kwargs):
+        self.calls.append(("object.tag", (repository, kwargs)))
+        return True
+
     def start(self):
         self.calls.append(("object.start", None))
 
@@ -1564,6 +1568,67 @@ async def test_image_inspect_redacts_env_and_image_history_returns_layers(
 
 
 @pytest.mark.anyio
+async def test_image_tag_tags_image_and_returns_updated_image(server, docker_client):
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_image_tag",
+            {
+                "image": "alpine:3.20",
+                "repository": "registry.example/app",
+                "tag": "v1",
+            },
+        )
+    assert result.structured_content == {"id": "object-id"}
+    assert docker_client.calls[-3:] == [
+        ("images.get", "alpine:3.20"),
+        ("object.tag", ("registry.example/app", {"tag": "v1"})),
+        ("images.get", "registry.example/app:v1"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("repository", "tag", "expected_tag", "expected_ref"),
+    [
+        (
+            "registry.example/app:embedded",
+            None,
+            "embedded",
+            "registry.example/app:embedded",
+        ),
+        ("registry.example/app", None, "latest", "registry.example/app:latest"),
+    ],
+)
+@pytest.mark.anyio
+async def test_image_tag_resolves_embedded_or_default_tag(
+    server, docker_client, repository, tag, expected_tag, expected_ref
+):
+    async with Client(server, raise_exceptions=True) as client:
+        await client.call_tool(
+            "docker_image_tag",
+            {"image": "alpine", "repository": repository, "tag": tag},
+        )
+    assert ("object.tag", (repository.split(":")[0], {"tag": expected_tag})) in (
+        docker_client.calls
+    )
+    assert docker_client.call("images.get") == expected_ref
+
+
+@pytest.mark.anyio
+async def test_image_tag_reports_sdk_errors(server, docker_client):
+    def fail(name):
+        raise docker.errors.ImageNotFound(f"no such image: {name}")
+
+    docker_client.images.get = fail
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_image_tag",
+            {"image": "missing", "repository": "registry.example/app"},
+        )
+    assert result.is_error
+    assert "no such image" in result.content[0].text
+
+
+@pytest.mark.anyio
 async def test_buildx_inspect_returns_text_and_optional_builder(server, docker_cli):
     async with Client(server, raise_exceptions=True) as client:
         docker_cli.responses.append(
@@ -1857,7 +1922,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 52
+        assert len(tools.tools) == 53
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -1886,6 +1951,12 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
             assert not network_tool.annotations.read_only_hint
             assert network_tool.annotations.destructive_hint is False
             assert network_tool.annotations.open_world_hint is False
+        image_tag_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_image_tag"
+        )
+        assert not image_tag_tool.annotations.read_only_hint
+        assert image_tag_tool.annotations.destructive_hint is False
+        assert image_tag_tool.annotations.open_world_hint is False
         buildx_list_tool = next(
             tool for tool in tools.tools if tool.name == "docker_buildx_list"
         )
@@ -2499,11 +2570,12 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 52
+    assert len(tools.tools) == 53
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
     assert "docker_compose_up" in {tool.name for tool in tools.tools}
+    assert "docker_image_tag" in {tool.name for tool in tools.tools}
     assert "docker_network_prune" in {tool.name for tool in tools.tools}
 
 
@@ -2549,6 +2621,7 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_compose_down",
         "docker_network_connect",
         "docker_network_disconnect",
+        "docker_image_tag",
     }.isdisjoint(names)
     assert {template.uri_template for template in templates.resource_templates} == {
         "docker://containers/{container_id}/logs",
@@ -2585,9 +2658,10 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 37
+    assert len(names) == 38
     assert "docker_compose_ps" in names
     assert "docker_compose_up" in names
+    assert "docker_image_tag" in names
     assert "docker_network_connect" in names
     assert "docker_network_disconnect" in names
     assert {
