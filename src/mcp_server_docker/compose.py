@@ -11,6 +11,7 @@ from mcp_server_docker import output_schemas
 from mcp_server_docker.helpers import (
     _CLI_ENCODING,
     _bounded_log_output,
+    _clamp,
     _parse_json_stream,
     _run_docker,
 )
@@ -195,6 +196,9 @@ def docker_compose_config(
     return redact_compose_config(payload)
 
 
+_COMPOSE_LOG_TAIL_LIMITS = (1, 10000)
+
+
 @tool(
     description="Fetch logs for a Docker Compose project",
     annotations=ToolAnnotations(
@@ -210,9 +214,11 @@ def docker_compose_logs(
         list[str] | None, Field(description="Services to include")
     ] = None,
     tail: Annotated[
-        int, Field(description="Number of lines to show from the end")
+        int,
+        Field(description="Number of lines to show from the end (1-10000)"),
     ] = 100,
 ) -> dict[str, Any]:
+    tail = _clamp(tail, _COMPOSE_LOG_TAIL_LIMITS)
     args = _compose_args(
         files, project, "logs", "--no-color", "--tail", str(tail), *(services or [])
     )
