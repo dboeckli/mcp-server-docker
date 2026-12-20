@@ -80,8 +80,9 @@ fixes are maintained here only and are not contributed back upstream. See
 
 ## 🍴 What this repository adds
 
-- Buildx tools: `docker_buildx_list`, `docker_buildx_history`, and
-  `docker_buildx_logs`
+- Buildx tools: `docker_buildx_build`, `docker_buildx_list`,
+  `docker_buildx_du`, `docker_buildx_inspect`, `docker_buildx_history`,
+  `docker_buildx_logs`, and `docker_buildx_prune`
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
   `docker_compose_logs`
 - Clear tool error messages, including Docker and Buildx failures
