@@ -887,6 +887,28 @@ async def test_buildx_build_returns_log_tail_on_failure(server, docker_cli):
 
 
 @pytest.mark.anyio
+async def test_buildx_build_failure_redacts_tool_runtime_error(
+    server, docker_cli, monkeypatch
+):
+    monkeypatch.setenv("DOCKER_AUTH_TOKEN", "debugtokenvalue")
+    docker_cli.responses.append(
+        FakeProcess(
+            stdout="",
+            stderr="failed /etc/docker/ca.pem token debugtokenvalue\n",
+            returncode=1,
+        )
+    )
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_buildx_build", {"context": "."})
+    assert result.is_error
+    message = result.content[0].text
+    assert "debugtokenvalue" not in message
+    assert "/etc/docker/ca.pem" not in message
+    assert "<redacted>" in message
+    assert "<redacted-path>" in message
+
+
+@pytest.mark.anyio
 async def test_buildx_build_reports_timeout_with_log_tail(server, docker_cli):
     docker_cli.responses.append(
         subprocess.TimeoutExpired(["docker"], 2, output=b"step 1\nstep 2\n")
@@ -2030,6 +2052,35 @@ async def test_docker_exception_is_a_model_visible_tool_error(server, docker_cli
         result = await client.call_tool("docker_list_containers", {})
     assert result.is_error
     assert "daemon unavailable" in result.content[0].text
+
+
+@pytest.mark.anyio
+async def test_docker_exception_is_redacted(server, docker_client, monkeypatch):
+    monkeypatch.setenv("DOCKER_AUTH_TOKEN", "debugtokenvalue")
+    monkeypatch.setenv("DOCKER_TLS_VERIFY", "1")
+    error = (
+        "connection to unix:///var/run/docker.sock failed for "
+        "tcp://user:secret@10.0.0.5:2375 (cert /etc/docker/ca.pem, "
+        "token debugtokenvalue, tls 1, HTTP/1.1)"
+    )
+
+    def fail(**_kwargs):
+        raise docker.errors.APIError(error)
+
+    docker_client.containers.list = fail
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool("docker_list_containers", {})
+    assert result.is_error
+    message = result.content[0].text
+    assert "docker.sock" not in message
+    assert "user:secret" not in message
+    assert "debugtokenvalue" not in message
+    assert "/etc/docker/ca.pem" not in message
+    assert "unix://<redacted>" in message
+    assert "tcp://<redacted>@10.0.0.5:2375" in message
+    assert "<redacted-path>" in message
+    assert "tls 1" in message
+    assert "HTTP/1.1" in message
 
 
 @pytest.mark.anyio
