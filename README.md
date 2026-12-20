@@ -88,6 +88,7 @@ fixes are maintained here only and are not contributed back upstream. See
 - Compose lifecycle tools: `docker_compose_up` and `docker_compose_down`
 - Network connection tools: `docker_network_connect` and
   `docker_network_disconnect`
+- Image tagging: `docker_image_tag`
 - Prune tooling: container, image, volume, network, system and Buildx cache
   cleanup
 - Clear tool error messages, including Docker and Buildx failures
@@ -368,6 +369,7 @@ from unfiltered listings but reveals them for a `label` filter, so
 - `docker_pull_image`
 - `docker_push_image`
 - `docker_build_image`
+- `docker_image_tag`
 - `docker_remove_image`
 - `docker_image_inspect`
 - `docker_image_history`
@@ -376,7 +378,9 @@ from unfiltered listings but reveals them for a `label` filter, so
 `docker_image_inspect` replaces environment values with `<redacted>`.
 `docker_image_history` is not redacted: layer `CreatedBy` commands can contain
 secrets baked into the image. It returns the layer list as structured JSON and
-is not byte-capped.
+is not byte-capped. `docker_image_tag` tags an existing image into a new
+`repository`/`tag` (`tag` defaults to the repository's embedded tag or
+`latest`) and returns the updated image serialization.
 
 `docker_build_image` streams the build log through a bounded tail (last 20 KiB).
 `logs` keeps the last 200 chunks and the response adds `logs_truncated` and
@@ -609,8 +613,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 52 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 37 |
+| Default | – | 53 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 38 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the fifteen tools annotated with
