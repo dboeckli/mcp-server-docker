@@ -3,6 +3,35 @@
 Notable changes in this fork. Older releases are documented on
 [GitHub Releases](https://github.com/dboeckli/mcp-server-docker/releases).
 
+## [0.15.0] - 2026-12-20
+
+### Added
+
+- Read-only Docker Compose inspection tools: `docker_compose_ps` lists project
+  containers (with `all` for stopped ones), `docker_compose_config` returns the
+  resolved `config --format json` document with `services.*.environment` and
+  `services.*.build.args` values redacted, and `docker_compose_logs` returns
+  bounded `{logs, truncated, bytes}` output (last 20 KiB). All three accept
+  `files` and/or `project`, stay available under `--read-only`, and surface
+  Compose CLI errors unchanged. Tool counts are now 47 total / 26 read-only /
+  36 without destructive tools.
+- Documentation for the Compose plugin requirement and the host-path limitation
+  for sandboxed servers.
+
+### Tooling
+
+- Renovate dependency updates: refreshed `uv.lock` lock file maintenance,
+  devbox `nodejs` 26.15.0 and `uv` 0.13.13, and the updated
+  `python:3.12.16-slim-bookworm` base image digest.
+- Added opt-in commit-msg/pre-push git hooks and CODEOWNERS.
+
+### Packaging
+
+- PyPI package `mcp-server-docker-dboeckli==0.15.0`
+- Container image `ghcr.io/dboeckli/mcp-server-docker:0.15.0` for `linux/amd64`
+  and `linux/arm64`
+- MCP Registry entry `io.github.dboeckli/mcp-server-docker`
+
 ## [0.14.0] - 2026-11-28
 
 ### Added
