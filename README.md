@@ -86,6 +86,8 @@ fixes are maintained here only and are not contributed back upstream. See
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
   `docker_compose_logs`
 - Compose lifecycle tools: `docker_compose_up` and `docker_compose_down`
+- Network connection tools: `docker_network_connect` and
+  `docker_network_disconnect`
 - Prune tooling: container, image, volume, network, system and Buildx cache
   cleanup
 - Clear tool error messages, including Docker and Buildx failures
@@ -563,12 +565,16 @@ it on `PATH`.
 - `docker_network_inspect`
 - `docker_create_network`
 - `docker_remove_network`
+- `docker_network_connect`
+- `docker_network_disconnect`
 - `docker_network_prune`
 
 `docker_network_inspect` returns the full network attributes, including driver,
-IPAM configuration and connected containers. `docker_network_prune` removes
-unused networks (optional `filters` with `label`/`until`) and returns `deleted`
-and `space_reclaimed`.
+IPAM configuration and connected containers. `docker_network_connect` attaches
+an existing container to a network (optional `aliases` and `driver_opt`);
+`docker_network_disconnect` detaches it with optional `force=true`.
+`docker_network_prune` removes unused networks (optional `filters` with
+`label`/`until`) and returns `deleted` and `space_reclaimed`.
 
 ### Volumes
 
@@ -603,8 +609,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 50 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 35 |
+| Default | – | 52 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 37 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the fifteen tools annotated with
