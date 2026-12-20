@@ -454,7 +454,7 @@ plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
 and/or `project` (`-p`); with neither, Compose falls back to the server's
 working directory. `docker_compose_ps` maps `all=true` to `ps --all` and
 `docker_compose_logs` accepts the same `files`/`project` options plus
-`services` and `tail` (default 100). Logs use the same
+`services` and `tail` (default 100, clamped to 1-10000). Logs use the
 `{logs, truncated, bytes}` shape as `docker_fetch_container_logs` and are
 bounded to the last 20 KiB.
 

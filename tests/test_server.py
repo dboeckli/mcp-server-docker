@@ -1275,6 +1275,24 @@ async def test_compose_logs_passes_options_and_bounds_output(server, docker_cli)
         ]
 
 
+@pytest.mark.parametrize(
+    ("tail", "expected"),
+    [(-5, "1"), (0, "1"), (1, "1"), (10000, "10000"), (999999, "10000")],
+)
+@pytest.mark.anyio
+async def test_compose_logs_clamps_tail(server, docker_cli, tail, expected):
+    docker_cli.responses.append(FakeProcess(stdout=""))
+    async with Client(server, raise_exceptions=True) as client:
+        await client.call_tool("docker_compose_logs", {"tail": tail})
+    assert docker_cli.calls[-1][1:] == [
+        "compose",
+        "logs",
+        "--no-color",
+        "--tail",
+        expected,
+    ]
+
+
 @pytest.mark.anyio
 async def test_image_inspect_redacts_env_and_image_history_returns_layers(
     server, docker_client
