@@ -2549,7 +2549,7 @@ async def test_events_list_passes_bounded_window_and_filters(server, docker_cli)
     command = docker_cli.calls[-1]
     assert command[1:5] == ["events", "--format", "json", "--since"]
     assert command[6] == "--until"
-    assert int(command[7]) - int(command[5]) == 60
+    assert float(command[7]) - float(command[5]) == 60
     assert command[8:] == [
         "--filter",
         "type=container",
@@ -2563,7 +2563,7 @@ async def test_events_list_passes_bounded_window_and_filters(server, docker_cli)
     assert payload["count"] == 2
     assert payload["truncated"] is False
     assert payload["events"] == EVENTS[:2]
-    assert payload["until"] == int(command[7])
+    assert payload["until"] == float(command[7])
 
 
 @pytest.mark.anyio
@@ -2572,7 +2572,7 @@ async def test_events_list_defaults_to_a_bounded_window(server, docker_cli):
     async with Client(server, raise_exceptions=True) as client:
         await client.call_tool("docker_events_list", {})
     command = docker_cli.calls[-1]
-    assert int(command[7]) - int(command[5]) == 900
+    assert float(command[7]) - float(command[5]) == 900
     assert docker_cli.kwargs[-1]["timeout"] == 910
 
 
@@ -2634,10 +2634,12 @@ async def test_events_list_includes_events_from_the_current_second(
     monkeypatch.setattr(time, "time", lambda: 1000.75)
     docker_cli.responses.append(FakeProcess(stdout=""))
     async with Client(server, raise_exceptions=True) as client:
-        await client.call_tool("docker_events_list", {"window_seconds": 10})
+        result = await client.call_tool("docker_events_list", {"window_seconds": 10})
     command = docker_cli.calls[-1]
-    assert command[5] == "991"
-    assert command[7] == "1001"
+    assert command[5] == "990.750000"
+    assert command[7] == "1000.750000"
+    assert result.structured_content["since"] == 990.75
+    assert result.structured_content["until"] == 1000.75
 
 
 def _array_nodes_without_items(node: Any) -> list[Any]:

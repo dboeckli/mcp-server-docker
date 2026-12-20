@@ -108,19 +108,19 @@ def docker_events_list(
 ) -> dict[str, Any]:
     window = _clamp(window_seconds, _EVENTS_WINDOW_LIMITS)
     maximum = _clamp(limit, _EVENTS_LIMIT_LIMITS)
-    # Round the window end up: `--until` compares with sub-second precision on
-    # the daemon side, so truncating to the current second drops events from the
-    # last partial second. The extra wait is below one second.
-    until = int(time.time()) + 1
-    since = until - window
+    # Keep sub-second precision: truncating to the current second drops events
+    # from the last partial second, while rounding into the future makes the
+    # CLI wait briefly for that future timestamp.
+    until = round(time.time(), 6)
+    since = round(until - window, 6)
     args = [
         "events",
         "--format",
         "json",
         "--since",
-        str(since),
+        f"{since:.6f}",
         "--until",
-        str(until),
+        f"{until:.6f}",
     ]
     for key, values in (
         filters.model_dump(exclude_none=True) if filters else {}
