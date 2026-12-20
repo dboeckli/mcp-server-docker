@@ -85,6 +85,8 @@ fixes are maintained here only and are not contributed back upstream. See
   `docker_buildx_logs`, and `docker_buildx_prune`
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
   `docker_compose_logs`
+- Prune tooling: container, image, volume, network, system and Buildx cache
+  cleanup
 - Clear tool error messages, including Docker and Buildx failures
 - A published container image: `ghcr.io/dboeckli/mcp-server-docker`
 - A published PyPI package: `mcp-server-docker-dboeckli`
@@ -544,9 +546,11 @@ it on `PATH`.
 - `docker_network_inspect`
 - `docker_create_network`
 - `docker_remove_network`
+- `docker_network_prune`
 
 `docker_network_inspect` returns the full network attributes, including driver,
-IPAM configuration and connected containers.
+IPAM configuration and connected containers. `docker_network_prune` removes
+unused networks and returns `deleted` and `space_reclaimed`.
 
 ### Volumes
 
@@ -581,19 +585,19 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 47 |
+| Default | – | 48 |
 | No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 34 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
-- **No destructive** removes the thirteen tools annotated with
+- **No destructive** removes the fourteen tools annotated with
   `destructiveHint=true` (`docker_remove_container`, `docker_remove_image`,
   `docker_remove_network`, `docker_remove_volume`,
   `docker_recreate_container`, `docker_container_prune`,
-  `docker_image_prune`, `docker_volume_prune`, `docker_system_prune`,
-  `docker_buildx_prune`, `docker_buildx_build`, `docker_build_image`,
-  `docker_container_exec`). Creating, pulling, starting and stopping containers
-  still works. `--no-destructive` and `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are
-  accepted as synonyms.
+  `docker_image_prune`, `docker_volume_prune`, `docker_network_prune`,
+  `docker_system_prune`, `docker_buildx_prune`, `docker_buildx_build`,
+  `docker_build_image`, `docker_container_exec`). Creating, pulling, starting
+  and stopping containers still works. `--no-destructive` and
+  `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are accepted as synonyms.
 - **Read-only** exposes only tools annotated with `readOnlyHint=true`: all
   `docker_list_*`, log, stats, inspect, `docker_container_health`,
   `docker_events_list`, `docker_status`, disk usage, the Compose inspection

@@ -143,6 +143,17 @@ def docker_volume_inspect(
 
 
 @tool(
+    description="Prune unused Docker networks",
+    annotations=ToolAnnotations(
+        destructive_hint=True, idempotent_hint=False, open_world_hint=False
+    ),
+)
+def docker_network_prune(ctx: Context[AppContext]) -> dict[str, Any]:
+    payload = _client(ctx).networks.prune()
+    return _prune_result(payload, "NetworksDeleted")
+
+
+@tool(
     description="Prune unused Docker volumes",
     annotations=ToolAnnotations(
         destructive_hint=True, idempotent_hint=False, open_world_hint=False
