@@ -701,7 +701,7 @@ async def test_container_prune_returns_deleted_and_reclaimed(server, docker_clie
         "deleted": ["c1", "c2"],
         "space_reclaimed": 42,
     }
-    assert docker_client.call("containers.prune") == {}
+    assert docker_client.call("containers.prune") == {"filters": None}
 
 
 @pytest.mark.anyio
@@ -731,7 +731,7 @@ async def test_network_prune_returns_deleted_networks(server, docker_client):
         "deleted": ["n1", "n2"],
         "space_reclaimed": 5,
     }
-    assert docker_client.call("networks.prune") == {}
+    assert docker_client.call("networks.prune") == {"filters": None}
 
 
 @pytest.mark.anyio
@@ -743,7 +743,40 @@ async def test_volume_prune_returns_deleted_volumes(server, docker_client):
     async with Client(server, raise_exceptions=True) as client:
         result = await client.call_tool("docker_volume_prune", {})
     assert result.structured_content == {"deleted": ["v1"], "space_reclaimed": 3}
-    assert docker_client.call("volumes.prune") == {}
+    assert docker_client.call("volumes.prune") == {"filters": None}
+
+
+@pytest.mark.anyio
+async def test_prune_tools_pass_filters_and_image_all(server, docker_client):
+    filters = {"label": ["a=b"], "until": "24h"}
+    docker_client.containers.prune_payload = {
+        "ContainersDeleted": ["c"],
+        "SpaceReclaimed": 1,
+    }
+    docker_client.volumes.prune_payload = {"VolumesDeleted": ["v"], "SpaceReclaimed": 2}
+    docker_client.networks.prune_payload = {
+        "NetworksDeleted": ["n"],
+        "SpaceReclaimed": 3,
+    }
+    docker_client.images.prune_payload = {"ImagesDeleted": [], "SpaceReclaimed": 4}
+    async with Client(server, raise_exceptions=True) as client:
+        for tool in (
+            "docker_container_prune",
+            "docker_volume_prune",
+            "docker_network_prune",
+        ):
+            result = await client.call_tool(tool, {"filters": filters})
+            assert not result.is_error
+        result = await client.call_tool(
+            "docker_image_prune", {"all": True, "filters": filters}
+        )
+        assert not result.is_error
+    assert docker_client.call("containers.prune") == {"filters": filters}
+    assert docker_client.call("volumes.prune") == {"filters": filters}
+    assert docker_client.call("networks.prune") == {"filters": filters}
+    assert docker_client.call("images.prune") == {
+        "filters": {"label": ["a=b"], "until": "24h", "dangling": False}
+    }
 
 
 @pytest.mark.anyio

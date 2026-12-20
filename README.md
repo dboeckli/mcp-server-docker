@@ -503,10 +503,12 @@ images and build cache in one call and reports `space_reclaimed` plus the
 deleted IDs per category. `all` defaults to `true` (unused images, not just
 dangling ones); `volumes` defaults to `false`, so anonymous volumes are only
 pruned when explicitly requested. `docker_container_prune`,
-`docker_image_prune` and `docker_volume_prune` expose the individual
-operations. All four use the Docker SDK and return `deleted` and
-`space_reclaimed`. They are destructive, so they are absent under
-`--disable-destructive` and `--read-only`.
+`docker_image_prune`, `docker_volume_prune` and `docker_network_prune` expose
+the individual operations; all four accept `filters` (`label`, `until`) and
+`docker_image_prune` also accepts `all=true` to include non-dangling unused
+images (default `false` prunes dangling images only). All four use the Docker
+SDK and return `deleted` and `space_reclaimed`. They are destructive, so they
+are absent under `--disable-destructive` and `--read-only`.
 
 `docker_system_df` and `docker_system_info` take their numbers straight from
 the engine, while `docker_list_containers` mirrors `docker ps`. Some engines
@@ -550,7 +552,8 @@ it on `PATH`.
 
 `docker_network_inspect` returns the full network attributes, including driver,
 IPAM configuration and connected containers. `docker_network_prune` removes
-unused networks and returns `deleted` and `space_reclaimed`.
+unused networks (optional `filters` with `label`/`until`) and returns `deleted`
+and `space_reclaimed`.
 
 ### Volumes
 

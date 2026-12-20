@@ -18,7 +18,12 @@ from mcp_server_docker.helpers import (
     _tail_text,
     _TailBuffer,
 )
-from mcp_server_docker.models import Format, ListImagesFilters, _engine_filters
+from mcp_server_docker.models import (
+    Format,
+    ListImagesFilters,
+    PruneFilters,
+    _engine_filters,
+)
 from mcp_server_docker.redaction import redact_env
 from mcp_server_docker.runtime import AppContext, _client, tool
 
@@ -268,6 +273,16 @@ def docker_image_history(
         destructive_hint=True, idempotent_hint=False, open_world_hint=False
     ),
 )
-def docker_image_prune(ctx: Context[AppContext]) -> dict[str, Any]:
-    payload = _client(ctx).images.prune(filters={"dangling": True})
+def docker_image_prune(
+    ctx: Context[AppContext],
+    all: Annotated[
+        bool, Field(description="Prune all unused images, not just dangling ones")
+    ] = False,
+    filters: Annotated[
+        PruneFilters | None, Field(description="Filter images to prune")
+    ] = None,
+) -> dict[str, Any]:
+    prune_filters = _engine_filters(filters) or {}
+    prune_filters.setdefault("dangling", not all)
+    payload = _client(ctx).images.prune(filters=prune_filters)
     return _prune_result(payload, "ImagesDeleted")

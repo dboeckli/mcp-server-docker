@@ -90,6 +90,7 @@ from mcp_server_docker.models import (
     ListNetworksFilter,
     NetworkName,
     PortBindings,
+    PruneFilters,
     VolumeMappings,
 )
 from mcp_server_docker.networks_volumes import (
@@ -178,6 +179,7 @@ __all__ = [
     "ListNetworksFilter",
     "NetworkName",
     "PortBindings",
+    "PruneFilters",
     "ToolRuntimeError",
     "VolumeMappings",
     "_TailBuffer",
