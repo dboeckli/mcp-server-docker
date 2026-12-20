@@ -543,7 +543,7 @@ def docker_compose_config(
     ),
 )
 def docker_compose_logs(
-    project: Annotated[str, Field(description="Compose project name")],
+    project: Annotated[str | None, Field(description="Compose project name")] = None,
     files: Annotated[
         list[str] | None, Field(description="Compose file paths (host paths)")
     ] = None,

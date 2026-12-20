@@ -47,8 +47,9 @@ The differences that matter in practice:
 
 - **Buildx tooling:** builders, build history, cache usage, inspection and build logs.
 - **Read-only Compose tools:** project status, resolved redacted config and logs.
-- **Bounded, LLM-friendly output:** compact `summary` listings plus capped log
-  and attached-run output with `truncated`/`bytes` metadata.
+- **Bounded, LLM-friendly output:** compact `summary` listings plus capped
+  container/Compose logs, attached-run output and build/pull progress with
+  `truncated`/`bytes` metadata.
 - **More read-only tools:** container health, processes, stats, events, disk
   usage, version, system info and a redacted daemon health probe.
 - **Safety modes** (`--read-only`, `--disable-destructive`) for gateway
@@ -401,6 +402,9 @@ crash a tool on Windows.
 `docker_buildx_logs` accepts `progress="plain"` and `progress="rawjson"`. The
 `tty` mode needs a terminal, which a stdio MCP server never has, so the tool
 rejects it with an explanatory error instead of calling the CLI.
+`docker_buildx_logs` and `docker_buildx_inspect` return the CLI text as-is;
+unlike `docker_fetch_container_logs` and `docker_compose_logs`, they do not
+apply the 20 KiB cap or `{truncated, bytes}` metadata.
 
 `docker_buildx_build` starts a Buildx build and returns the build reference
 from `buildx.build.ref` plus the bounded output tail. Pass that `ref` unchanged
@@ -430,8 +434,9 @@ These tools inspect a Docker Compose project through the `docker compose`
 plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
 and/or `project` (`-p`); with neither, Compose falls back to the server's
 working directory. `docker_compose_ps` maps `all=true` to `ps --all` and
-`docker_compose_logs` accepts `services` and `tail` (default 100). Logs use the
-same `{logs, truncated, bytes}` shape as `docker_fetch_container_logs` and are
+`docker_compose_logs` accepts the same `files`/`project` options plus
+`services` and `tail` (default 100). Logs use the same
+`{logs, truncated, bytes}` shape as `docker_fetch_container_logs` and are
 bounded to the last 20 KiB.
 
 `docker_compose_config` returns the resolved `config --format json` document
@@ -463,8 +468,9 @@ alive but the daemon is not. The payload includes the MCP server name/version
 (useful when a gateway masks the `initialize` `serverInfo`), the Docker engine
 and API versions, the measured latency and a UTC timestamp. Daemon errors are
 redacted: socket and certificate paths, URL credentials and `DOCKER_*`
-environment values are removed. The tool takes no arguments and is available in
-read-only mode.
+environment values of at least four characters are removed; shorter values are
+kept to avoid replacing ordinary error text such as small numbers. The tool
+takes no arguments and is available in read-only mode.
 
 `docker_system_df` uses the `docker` CLI and reports the same summary as
 `docker system df`, including reclaimable space. Pass `verbose=true` for the

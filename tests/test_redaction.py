@@ -44,6 +44,12 @@ def test_redact_error_hides_sockets_urls_paths_and_env_values(monkeypatch):
     assert "token <redacted>" in redacted
 
 
+def test_redact_error_keeps_short_docker_env_values(monkeypatch):
+    monkeypatch.setenv("DOCKER_TLS_VERIFY", "1")
+
+    assert redact_error("HTTP/1.1 request failed") == "HTTP/1.1 request failed"
+
+
 def test_redact_error_hides_windows_paths():
     assert redact_error(r"open C:\Users\me\.docker\config.json: denied") == (
         "open <redacted-path>: denied"
