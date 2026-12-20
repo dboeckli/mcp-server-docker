@@ -144,4 +144,10 @@ uv build
   `.github/ISSUE_TEMPLATE/` (`new-tool.md`, `bug.md`, `docs-chore.md`): read
   the template, fill its body, mark irrelevant checklist items as `N/A`, and
   pass the completed body via `gh issue create --body ...` (or `--body-file`).
+- Issues reviewed with the Pocock/grill skills and judged implementation-ready
+  carry the `ready` label. Add it after the review with
+  `gh issue edit <number> --add-label ready` once the template is filled,
+  scope/design/acceptance are clear and follow-up surfaces are visible; remove
+  it if the scope changes. Agents only implement issues carrying `ready` unless
+  the user explicitly asks for that specific issue.
 - This is a downstream project: do not open upstream PRs or push to `ckreiling`.

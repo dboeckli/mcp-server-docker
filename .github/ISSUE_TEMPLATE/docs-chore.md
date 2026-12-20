@@ -6,6 +6,8 @@ labels: documentation
 assignees: ""
 ---
 
+<!-- Definition of Ready: after Pocock/grill review, add the `ready` label once scope, checklist and acceptance criteria are complete. -->
+
 ## Problem / Goal
 
 <!-- What documentation, tooling or repository surface should be updated? -->
