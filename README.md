@@ -386,6 +386,11 @@ instructions), so it is absent under `--disable-destructive` and `--read-only`.
 clamped to 1-3600). Error chunks are surfaced as tool errors with the progress
 tail; the pull may keep running in the daemon.
 
+`docker_push_image` streams push progress the same way into a `progress` object
+(`output`, `truncated`, `bytes`) and enforces `timeout_seconds` (default 1800,
+clamped to 1-3600). Error chunks or timeouts are tool errors with the progress
+tail; the push may keep running in the daemon.
+
 ### Buildx
 
 - `docker_buildx_build`
@@ -450,7 +455,8 @@ working directory. `docker_compose_ps` maps `all=true` to `ps --all` and
 `docker_compose_logs` accepts the same `files`/`project` options plus
 `services` and `tail` (default 100, clamped to 1-10000). Logs use the
 `{logs, truncated, bytes}` shape as `docker_fetch_container_logs` and are
-bounded to the last 20 KiB.
+bounded to the last 20 KiB. All three Compose tools accept `timeout_seconds`
+(default 60, clamped to 1-3600); a timeout raises a clear tool error.
 
 `docker_compose_config` returns the resolved `config --format json` document
 with `services.*.environment` and `services.*.build.args` values replaced by
