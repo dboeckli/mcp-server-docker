@@ -2458,7 +2458,10 @@ async def test_container_health_caps_last_log_output(server, docker_client):
         result = await client.call_tool(
             "docker_container_health", {"container_id": "abc123"}
         )
-    assert result.structured_content["health"]["last_log"]["output"] == "x" * 500
+    assert (
+        result.structured_content["health"]["last_log"]["output"]
+        == "x" * 500 + "… [truncated]"
+    )
 
 
 @pytest.mark.anyio

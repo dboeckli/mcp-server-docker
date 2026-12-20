@@ -26,7 +26,7 @@ from mcp_server_docker.models import (
     ImageName,
     ListContainersFilters,
 )
-from mcp_server_docker.output_schemas import HEALTH_LOG_ENTRY_CAP
+from mcp_server_docker.output_schemas import _cap_text
 from mcp_server_docker.redaction import redact_env
 from mcp_server_docker.runtime import AppContext, ToolRuntimeError, _client, tool
 
@@ -277,7 +277,7 @@ def docker_container_health(
                 "start": entry.get("Start"),
                 "end": entry.get("End"),
                 "exit_code": entry.get("ExitCode"),
-                "output": (entry.get("Output") or "")[:HEALTH_LOG_ENTRY_CAP],
+                "output": _cap_text(entry.get("Output") or ""),
             }
     return {
         "id": container.id,
