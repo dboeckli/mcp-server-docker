@@ -86,6 +86,7 @@ fixes are maintained here only and are not contributed back upstream. See
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
   `docker_compose_logs`
 - Compose lifecycle tools: `docker_compose_up` and `docker_compose_down`
+- Compose image pull: `docker_compose_pull`
 - Network connection tools: `docker_network_connect` and
   `docker_network_disconnect`
 - Image tagging: `docker_image_tag`
@@ -458,6 +459,7 @@ pruned. It is destructive, so it is absent under `--disable-destructive` and
 - `docker_compose_logs`
 - `docker_compose_up`
 - `docker_compose_down`
+- `docker_compose_pull`
 
 The first three tools inspect a Docker Compose project through the `docker
 compose` plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
@@ -489,6 +491,10 @@ build images. `docker_compose_down` stops and removes the project, accepts
 "removed", output, truncated, bytes}`. It is destructive, so it is absent under
 `--disable-destructive` and `--read-only`. Failed or timed-out CLI calls raise
 a tool error; partial changes already made by Compose are not rolled back.
+`docker_compose_pull` pulls the project's images (optional `services` and
+`timeout_seconds`, default 1800, clamped to 1-3600), returns `{status:
+"pulled", output, truncated, bytes}` and is non-read-only with
+`open_world_hint=True`.
 
 Like the Buildx tools, these tools invoke the `docker` CLI and need the Compose
 plugin available on `PATH`; the container image built from this repository does
@@ -613,8 +619,8 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 53 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 38 |
+| Default | – | 54 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 39 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
 - **No destructive** removes the fifteen tools annotated with

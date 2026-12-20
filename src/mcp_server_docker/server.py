@@ -21,6 +21,7 @@ from mcp_server_docker.compose import (
     docker_compose_down,
     docker_compose_logs,
     docker_compose_ps,
+    docker_compose_pull,
     docker_compose_up,
 )
 from mcp_server_docker.containers import (
@@ -237,6 +238,7 @@ __all__ = [
     "docker_compose_down",
     "docker_compose_logs",
     "docker_compose_ps",
+    "docker_compose_pull",
     "docker_compose_up",
     "docker_container_exec",
     "docker_container_health",
