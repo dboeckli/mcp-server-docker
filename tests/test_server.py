@@ -1250,6 +1250,22 @@ async def test_buildx_inspect_returns_text_and_optional_builder(server, docker_c
 
 
 @pytest.mark.anyio
+async def test_recreate_legacy_attached_returns_bounded_result(server, docker_client):
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_recreate_container",
+            {"image": "alpine", "name": "old", "detach": False},
+        )
+    assert result.structured_content == {
+        "mode": "attached",
+        "output": "attached\ufffd\n",
+        "truncated": False,
+        "bytes": 10,
+    }
+    assert docker_client.call("containers.run")["detach"] is False
+
+
+@pytest.mark.anyio
 async def test_container_inspect_redacts_env(server, docker_client):
     class Container:
         attrs: ClassVar = {
@@ -1640,6 +1656,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
         recreated = docker_client.call("containers.run")
         assert "container_id" not in recreated
         assert "resolved_container_id" not in recreated
+        assert recreated["detach"] is True
         await client.call_tool("docker_start_container", {"container_id": "x"})
         assert docker_client.calls[-2:] == [
             ("containers.get", "x"),
