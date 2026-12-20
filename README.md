@@ -85,6 +85,7 @@ fixes are maintained here only and are not contributed back upstream. See
   `docker_buildx_logs`, and `docker_buildx_prune`
 - Compose read-only tools: `docker_compose_ps`, `docker_compose_config`, and
   `docker_compose_logs`
+- Compose lifecycle tools: `docker_compose_up` and `docker_compose_down`
 - Prune tooling: container, image, volume, network, system and Buildx cache
   cleanup
 - Clear tool error messages, including Docker and Buildx failures
@@ -449,9 +450,11 @@ pruned. It is destructive, so it is absent under `--disable-destructive` and
 - `docker_compose_ps`
 - `docker_compose_config`
 - `docker_compose_logs`
+- `docker_compose_up`
+- `docker_compose_down`
 
-These tools inspect a Docker Compose project through the `docker compose`
-plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
+The first three tools inspect a Docker Compose project through the `docker
+compose` plugin and do not start, stop or remove anything. Pass `files` (repeated `-f`)
 and/or `project` (`-p`); with neither, Compose falls back to the server's
 working directory. `docker_compose_ps` maps `all=true` to `ps --all` and
 `docker_compose_logs` accepts the same `files`/`project` options plus
@@ -468,6 +471,18 @@ forms; `null` values stay `null`), `services.*.command`/`entrypoint`,
 extension string values (keys and non-string structure are preserved).
 Compose CLI errors such as a missing configuration file are returned unchanged;
 an empty or non-object JSON response becomes a clear tool error.
+
+`docker_compose_up` starts the project in detached mode (`up -d`); foreground
+mode is intentionally not offered because it blocks a stdio tool call. It
+accepts `services`, `build=true` (adds `--build`) and `timeout_seconds`
+(default 600, clamped to 1-3600), and returns `{status: "started", output,
+truncated, bytes}` with bounded CLI output. It is non-read-only and may pull or
+build images. `docker_compose_down` stops and removes the project, accepts
+`volumes=true` to also remove named volumes (default false) and
+`timeout_seconds` (default 60, clamped to 1-3600), and returns `{status:
+"removed", output, truncated, bytes}`. It is destructive, so it is absent under
+`--disable-destructive` and `--read-only`. Failed or timed-out CLI calls raise
+a tool error; partial changes already made by Compose are not rolled back.
 
 Like the Buildx tools, these tools invoke the `docker` CLI and need the Compose
 plugin available on `PATH`; the container image built from this repository does
@@ -588,19 +603,20 @@ Three modes decide which tools are registered. A filtered tool is absent from
 
 | Mode | Flag / env | Tools |
 | --- | --- | --- |
-| Default | – | 48 |
-| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 34 |
+| Default | – | 50 |
+| No destructive | `--disable-destructive` / `MCP_SERVER_DOCKER_DISABLE_DESTRUCTIVE=1` | 35 |
 | Read-only | `--read-only` / `MCP_SERVER_DOCKER_READ_ONLY=1` | 26 |
 
-- **No destructive** removes the fourteen tools annotated with
+- **No destructive** removes the fifteen tools annotated with
   `destructiveHint=true` (`docker_remove_container`, `docker_remove_image`,
   `docker_remove_network`, `docker_remove_volume`,
   `docker_recreate_container`, `docker_container_prune`,
   `docker_image_prune`, `docker_volume_prune`, `docker_network_prune`,
   `docker_system_prune`, `docker_buildx_prune`, `docker_buildx_build`,
-  `docker_build_image`, `docker_container_exec`). Creating, pulling, starting
-  and stopping containers still works. `--no-destructive` and
-  `MCP_SERVER_DOCKER_NO_DESTRUCTIVE` are accepted as synonyms.
+  `docker_build_image`, `docker_container_exec`, `docker_compose_down`).
+  Creating, pulling, starting and stopping containers still works, as does
+  `docker_compose_up`. `--no-destructive` and `MCP_SERVER_DOCKER_NO_DESTRUCTIVE`
+  are accepted as synonyms.
 - **Read-only** exposes only tools annotated with `readOnlyHint=true`: all
   `docker_list_*`, log, stats, inspect, `docker_container_health`,
   `docker_events_list`, `docker_status`, disk usage, the Compose inspection

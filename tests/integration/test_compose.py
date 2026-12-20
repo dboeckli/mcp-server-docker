@@ -1,16 +1,13 @@
+import uuid
 from pathlib import Path
 
 import pytest
 
 import mcp_server_docker.server as server_module
 
-COMPOSE_FILE = (
-    Path(__file__).resolve().parents[1]
-    / "fixtures"
-    / "compose"
-    / "minimal"
-    / "docker-compose.yml"
-)
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "compose"
+COMPOSE_FILE = FIXTURES / "minimal" / "docker-compose.yml"
+LIFECYCLE_FILE = FIXTURES / "lifecycle" / "docker-compose.yml"
 
 
 @pytest.mark.integration
@@ -32,3 +29,27 @@ def test_compose_config_redacts_secrets_and_ps_uses_project(docker_daemon):
         project="mcp-server-docker-it", files=[str(COMPOSE_FILE)]
     )
     assert logs == {"logs": [""], "truncated": False, "bytes": 0}
+
+
+@pytest.mark.integration
+def test_compose_up_and_down_with_lifecycle_fixture(docker_daemon):
+    project = f"mcp-server-docker-it-{uuid.uuid4().hex[:12]}"
+    try:
+        up = server_module.docker_compose_up(
+            files=[str(LIFECYCLE_FILE)], project=project
+        )
+        assert up["status"] == "started"
+        assert up["truncated"] is False
+        entries = server_module.docker_compose_ps(
+            files=[str(LIFECYCLE_FILE)], project=project
+        )
+        assert len(entries) == 1
+    finally:
+        down = server_module.docker_compose_down(
+            files=[str(LIFECYCLE_FILE)], project=project, volumes=True
+        )
+    assert down["status"] == "removed"
+    assert (
+        server_module.docker_compose_ps(files=[str(LIFECYCLE_FILE)], project=project)
+        == []
+    )

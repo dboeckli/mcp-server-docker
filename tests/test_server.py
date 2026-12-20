@@ -1353,12 +1353,80 @@ async def test_compose_logs_clamps_tail(server, docker_cli, tail, expected):
     ]
 
 
+@pytest.mark.anyio
+async def test_compose_up_passes_options_and_bounds_output(server, docker_cli):
+    docker_cli.responses.append(FakeProcess(stdout="started\n"))
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_compose_up",
+            {
+                "files": ["compose.yml"],
+                "project": "demo",
+                "services": ["web", "db"],
+                "build": True,
+                "timeout_seconds": 30,
+            },
+        )
+    assert result.structured_content == {
+        "status": "started",
+        "output": "started\n",
+        "truncated": False,
+        "bytes": len("started\n"),
+    }
+    assert docker_cli.calls[-1][1:] == [
+        "compose",
+        "-f",
+        "compose.yml",
+        "-p",
+        "demo",
+        "up",
+        "-d",
+        "--build",
+        "web",
+        "db",
+    ]
+    assert docker_cli.kwargs[-1]["timeout"] == 30
+
+
+@pytest.mark.anyio
+async def test_compose_down_passes_options_and_bounds_output(server, docker_cli):
+    docker_cli.responses.append(FakeProcess(stdout="removed\n"))
+    async with Client(server, raise_exceptions=True) as client:
+        result = await client.call_tool(
+            "docker_compose_down",
+            {
+                "files": ["compose.yml"],
+                "project": "demo",
+                "volumes": True,
+                "timeout_seconds": 20,
+            },
+        )
+    assert result.structured_content == {
+        "status": "removed",
+        "output": "removed\n",
+        "truncated": False,
+        "bytes": len("removed\n"),
+    }
+    assert docker_cli.calls[-1][1:] == [
+        "compose",
+        "-f",
+        "compose.yml",
+        "-p",
+        "demo",
+        "down",
+        "--volumes",
+    ]
+    assert docker_cli.kwargs[-1]["timeout"] == 20
+
+
 @pytest.mark.parametrize(
     ("tool", "subcommand"),
     [
         ("docker_compose_ps", "ps"),
         ("docker_compose_config", "config"),
         ("docker_compose_logs", "logs"),
+        ("docker_compose_up", "up"),
+        ("docker_compose_down", "down"),
     ],
 )
 @pytest.mark.anyio
@@ -1378,6 +1446,8 @@ async def test_compose_cli_timeout_reports_clear_error(
         ("docker_compose_ps", "[]\n"),
         ("docker_compose_config", "{}\n"),
         ("docker_compose_logs", ""),
+        ("docker_compose_up", ""),
+        ("docker_compose_down", ""),
     ],
 )
 @pytest.mark.anyio
@@ -1714,7 +1784,7 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
 ):
     async with Client(server, raise_exceptions=True) as client:
         tools = await client.list_tools()
-        assert len(tools.tools) == 48
+        assert len(tools.tools) == 50
         for name in ("docker_compose_ps", "docker_compose_config"):
             compose_tool = next(tool for tool in tools.tools if tool.name == name)
             assert compose_tool.annotations.read_only_hint
@@ -1726,6 +1796,18 @@ async def test_tools_have_flat_schemas_and_container_call_semantics(
         assert compose_logs_tool.annotations.read_only_hint
         assert compose_logs_tool.annotations.idempotent_hint is False
         assert compose_logs_tool.annotations.open_world_hint is False
+        compose_up_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_compose_up"
+        )
+        assert not compose_up_tool.annotations.read_only_hint
+        assert compose_up_tool.annotations.destructive_hint is False
+        assert compose_up_tool.annotations.open_world_hint is True
+        compose_down_tool = next(
+            tool for tool in tools.tools if tool.name == "docker_compose_down"
+        )
+        assert not compose_down_tool.annotations.read_only_hint
+        assert compose_down_tool.annotations.destructive_hint is True
+        assert compose_down_tool.annotations.open_world_hint is False
         buildx_list_tool = next(
             tool for tool in tools.tools if tool.name == "docker_buildx_list"
         )
@@ -2339,10 +2421,11 @@ async def test_production_stdio_command_lists_all_tools():
     params = StdioServerParameters(command="uv", args=["run", "mcp-server-docker"])
     async with Client(stdio_client(params), raise_exceptions=True) as client:
         tools = await client.list_tools()
-    assert len(tools.tools) == 48
+    assert len(tools.tools) == 50
     assert "docker_list_containers" in {tool.name for tool in tools.tools}
     assert "docker_container_stats" in {tool.name for tool in tools.tools}
     assert "docker_compose_ps" in {tool.name for tool in tools.tools}
+    assert "docker_compose_up" in {tool.name for tool in tools.tools}
     assert "docker_network_prune" in {tool.name for tool in tools.tools}
 
 
@@ -2384,6 +2467,8 @@ async def test_production_stdio_read_only_env_exposes_only_read_only_tools():
         "docker_buildx_build",
         "docker_build_image",
         "docker_container_exec",
+        "docker_compose_up",
+        "docker_compose_down",
     }.isdisjoint(names)
     assert {template.uri_template for template in templates.resource_templates} == {
         "docker://containers/{container_id}/logs",
@@ -2420,8 +2505,9 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
             "docker_remove_container", {"container_id": "x"}
         )
     names = {tool.name for tool in tools.tools}
-    assert len(names) == 34
+    assert len(names) == 35
     assert "docker_compose_ps" in names
+    assert "docker_compose_up" in names
     assert {
         "docker_remove_container",
         "docker_remove_image",
@@ -2437,6 +2523,7 @@ async def test_production_stdio_disable_destructive_exposes_only_safe_tools():
         "docker_buildx_build",
         "docker_build_image",
         "docker_container_exec",
+        "docker_compose_down",
     }.isdisjoint(names)
     assert {"docker_create_container", "docker_stop_container"} <= names
     assert blocked.is_error
