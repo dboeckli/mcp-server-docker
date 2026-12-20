@@ -302,9 +302,10 @@ Read either URI with a Docker container ID or name.
 `docker_container_inspect` redacts environment values like
 `docker_image_inspect`. `docker_container_health` returns a compact summary
 instead of the full inspect
-payload: state, health status with the last health log entry, restart count,
-exit code, `OOMKilled`, start/finish timestamps, image and command. It builds a
-fresh response, so no environment value is included.
+payload: state, health status with the last health log entry (its `output` is
+capped at 500 characters), restart count, exit code, `OOMKilled`,
+start/finish timestamps, image and command. It builds a fresh response, so no
+environment value is included.
 `docker_container_processes` is the equivalent of `docker top`.
 `docker_container_stats` returns a one-shot CPU, memory, network and block-IO
 snapshot (`stream=false`), so it never blocks a tool call; the
@@ -339,7 +340,10 @@ ports, labels, healthcheck and restart policy are preserved, the replacement
 image is checked before anything is removed, and the original configuration is
 restored if creating the replacement fails. In that mode pass only
 `container_id`/`name` and optionally `image` (omitted `image` reuses the current
-one); explicit overrides are rejected.
+one); explicit overrides are rejected. The preserve-mode result has status
+`recreated` and adds `recreated_from` (the original container ID),
+`configuration_preserved: true` and `compose_managed` (whether the container
+carried a Compose project label).
 
 Every list tool returns a single JSON array. `docker_list_containers`,
 `docker_list_images` and `docker_list_volumes` accept `format`: the default
@@ -406,9 +410,17 @@ rejects it with an explanatory error instead of calling the CLI.
 unlike `docker_fetch_container_logs` and `docker_compose_logs`, they do not
 apply the 20 KiB cap or `{truncated, bytes}` metadata.
 
-`docker_buildx_build` starts a Buildx build and returns the build reference
-from `buildx.build.ref` plus the bounded output tail. Pass that `ref` unchanged
-to `docker_buildx_logs` to inspect the build. `context` is a path or URL;
+`docker_buildx_du` reports one entry per builder with `builder`, `current`,
+`shared`, `private`, `reclaimable` and `total`. `verbose=true` adds `records`
+with the individual cache entries from `docker buildx du --format json`; a
+failing builder carries an `error` entry. `docker_buildx_history` returns the
+JSON objects from `docker buildx history ls --format json` (optionally scoped
+to one `builder`).
+
+`docker_buildx_build` starts a Buildx build and returns `ref` (the build
+reference from `buildx.build.ref`), `output` (the bounded output tail),
+`truncated` and `bytes`. Pass that `ref` unchanged to `docker_buildx_logs` to
+inspect the build. `context` is a path or URL;
 `tags`, `build_args`, `target`, `builder`, `cache_from`, `cache_to` and
 `platform` map to the corresponding CLI flags, and `no_cache` disables the
 cache. `push` and `load` are mutually exclusive; `push` requires at least one

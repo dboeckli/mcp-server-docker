@@ -29,7 +29,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from mcp_server_docker._version import __version__
-from mcp_server_docker.output_schemas import docker_to_dict
+from mcp_server_docker.output_schemas import HEALTH_LOG_ENTRY_CAP, docker_to_dict
 from mcp_server_docker.redaction import (
     redact_compose_config,
     redact_env,
@@ -1113,9 +1113,6 @@ def docker_container_inspect(
     return redact_env(_client(ctx).containers.get(container_id).attrs)
 
 
-_HEALTH_LOG_OUTPUT_LIMIT = 1000
-
-
 @tool(
     description=(
         "Summarise container health, restart count and exit state "
@@ -1143,7 +1140,7 @@ def docker_container_health(
                 "start": entry.get("Start"),
                 "end": entry.get("End"),
                 "exit_code": entry.get("ExitCode"),
-                "output": (entry.get("Output") or "")[:_HEALTH_LOG_OUTPUT_LIMIT],
+                "output": (entry.get("Output") or "")[:HEALTH_LOG_ENTRY_CAP],
             }
     return {
         "id": container.id,
