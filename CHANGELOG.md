@@ -3,6 +3,15 @@
 Notable changes in this fork. Older releases are documented on
 [GitHub Releases](https://github.com/dboeckli/mcp-server-docker/releases).
 
+## [Unreleased]
+
+### Documentation
+
+- Added Matt Pocock skills setup: `docs/agents/` (`issue-tracker.md`,
+  `triage-labels.md`, `domain.md`), `## Agent skills` block in `AGENTS.md`,
+  `GLOSSARY.md` and `docs/adr/`. Triage roles map `ready-for-agent` to the
+  existing `ready` label.
+
 ## [0.16.0] - 2026-12-20
 
 ### Added

@@ -151,3 +151,17 @@ uv build
   it if the scope changes. Agents only implement issues carrying `ready` unless
   the user explicitly asks for that specific issue.
 - This is a downstream project: do not open upstream PRs or push to `ckreiling`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `dboeckli/mcp-server-docker` and are managed with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical triage roles map to this repo's labels; `ready` maps to `ready-for-agent`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
