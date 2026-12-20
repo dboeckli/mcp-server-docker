@@ -1136,17 +1136,21 @@ async def test_compose_ps_parses_json_lines_and_passes_flags(server, docker_cli)
 
 
 @pytest.mark.anyio
-async def test_compose_config_redacts_environment_and_build_args(server, docker_cli):
+async def test_compose_config_redacts_sensitive_fields(server, docker_cli):
     config = {
         "name": "demo",
+        "x-extra": {"token": "secret-extension"},
         "services": {
             "app": {
                 "image": "alpine",
                 "environment": {"SECRET": "abc", "EMPTY": None},
+                "labels": {"token": "secret-label"},
+                "command": ["echo", "secret"],
                 "build": {"args": {"BUILD_TOKEN": "xyz"}},
             },
             "worker": {
                 "environment": ["TOKEN=a=b"],
+                "labels": ["role=secret"],
                 "build": {"args": ["ARG_ONE=1"]},
             },
         },
@@ -1169,14 +1173,18 @@ async def test_compose_config_redacts_environment_and_build_args(server, docker_
         ]
         assert result.structured_content == {
             "name": "demo",
+            "x-extra": {"token": "<redacted>"},
             "services": {
                 "app": {
                     "image": "alpine",
                     "environment": {"SECRET": "<redacted>", "EMPTY": None},
+                    "labels": {"token": "<redacted>"},
+                    "command": ["<redacted>", "<redacted>"],
                     "build": {"args": {"BUILD_TOKEN": "<redacted>"}},
                 },
                 "worker": {
                     "environment": ["TOKEN=<redacted>"],
+                    "labels": ["role=<redacted>"],
                     "build": {"args": ["ARG_ONE=<redacted>"]},
                 },
             },
