@@ -15,6 +15,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import CallToolResult, TextContent
 
 from mcp_server_docker._version import __version__
+from mcp_server_docker.redaction import redact_error
 from mcp_server_docker.settings import ServerSettings, is_tool_enabled
 
 
@@ -82,10 +83,17 @@ def tool(
             """Call the tool body, mapping failures to model-visible errors."""
             try:
                 return fn(*fn_args, **fn_kwargs)
-            except (MCPError, ToolError):
+            except MCPError:
+                raise
+            except ToolRuntimeError as exc:
+                message = redact_error(str(exc))
+                if message == str(exc):
+                    raise
+                raise ToolRuntimeError(message) from exc
+            except ToolError:
                 raise
             except Exception as exc:
-                raise ToolRuntimeError(str(exc)) from exc
+                raise ToolRuntimeError(redact_error(str(exc))) from exc
 
         @wraps(fn)
         def mcp_tool(*fn_args: Any, **fn_kwargs: Any) -> Any:
