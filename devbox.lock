@@ -2,8 +2,8 @@
   "lockfile_version": "1",
   "packages": {
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
-      "last_modified": "2026-12-11T21:24:11Z",
-      "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c?lastModified=1797024251&narHash=sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx%2F83xRaDsR0%2BqYyc%3D"
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575?lastModified=1797493581&narHash=sha256-HMxPvn%2BE8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A%3D"
     },
     "nodejs@26.15.0": {
       "last_modified": "2026-12-14T13:55:37Z",
@@ -45,8 +45,8 @@
       }
     },
     "taplo@0.10.0": {
-      "last_modified": "2026-11-28T20:25:06Z",
-      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#taplo",
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#taplo",
       "source": "devbox-search",
       "version": "0.10.0",
       "systems": {
@@ -54,21 +54,21 @@
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/lbv9r74561vczr0q1xhy812m4ikwmfjj-taplo-0.10.0",
+              "path": "/nix/store/2k3qadqixn3z7fisp0qqq85j67qc7i6c-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/lbv9r74561vczr0q1xhy812m4ikwmfjj-taplo-0.10.0"
+          "store_path": "/nix/store/2k3qadqixn3z7fisp0qqq85j67qc7i6c-taplo-0.10.0"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/zc29pvcaksgpkd0652p3vzycw7fs1awy-taplo-0.10.0",
+              "path": "/nix/store/c9b4pkqk3sy7jvklzc7h966bv1i53g43-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/zc29pvcaksgpkd0652p3vzycw7fs1awy-taplo-0.10.0"
+          "store_path": "/nix/store/c9b4pkqk3sy7jvklzc7h966bv1i53g43-taplo-0.10.0"
         },
         "x86_64-darwin": {
           "outputs": [
@@ -84,17 +84,17 @@
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/i2lwycl2dgq8wbsw75rdd3a0ibz271jq-taplo-0.10.0",
+              "path": "/nix/store/q4yqwy16bwx4iz6k9n88pbyj18j5imx2-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/i2lwycl2dgq8wbsw75rdd3a0ibz271jq-taplo-0.10.0"
+          "store_path": "/nix/store/q4yqwy16bwx4iz6k9n88pbyj18j5imx2-taplo-0.10.0"
         }
       }
     },
     "uv@0.13.13": {
-      "last_modified": "2026-12-11T21:24:11Z",
-      "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c#uv",
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#uv",
       "source": "devbox-search",
       "version": "0.13.13",
       "systems": {
@@ -102,31 +102,31 @@
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/k1xmgybjysy9jzjzrwck2cbag1s9qr6a-uv-0.13.13",
+              "path": "/nix/store/phsvmmgm5sjv9j59mkjp8i15b479aa5n-uv-0.13.13",
               "default": true
             }
           ],
-          "store_path": "/nix/store/k1xmgybjysy9jzjzrwck2cbag1s9qr6a-uv-0.13.13"
+          "store_path": "/nix/store/phsvmmgm5sjv9j59mkjp8i15b479aa5n-uv-0.13.13"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/z9wh5b7csfx11vv8yvcplbfw0v28hm79-uv-0.13.13",
+              "path": "/nix/store/jwlzc7kj20s564kc9pbs5gx2wwypna5l-uv-0.13.13",
               "default": true
             }
           ],
-          "store_path": "/nix/store/z9wh5b7csfx11vv8yvcplbfw0v28hm79-uv-0.13.13"
+          "store_path": "/nix/store/jwlzc7kj20s564kc9pbs5gx2wwypna5l-uv-0.13.13"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/9v240xnx13ya0kvaf1wkisb1dsaxg5m9-uv-0.13.13",
+              "path": "/nix/store/4s9j28f3sb3w3bacyjsxj2xrz235vxd8-uv-0.13.13",
               "default": true
             }
           ],
-          "store_path": "/nix/store/9v240xnx13ya0kvaf1wkisb1dsaxg5m9-uv-0.13.13"
+          "store_path": "/nix/store/4s9j28f3sb3w3bacyjsxj2xrz235vxd8-uv-0.13.13"
         }
       }
     }
