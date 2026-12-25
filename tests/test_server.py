@@ -2715,7 +2715,7 @@ async def test_resources_prompt_validation_errors_and_lifetime(server, docker_cl
         stats = (await client.read_resource("docker://containers/x/stats")).contents[0]
         assert (logs.mime_type, logs.text) == ("text/plain", "line\n")
         assert stats.mime_type == "application/json"
-        assert '"cpu": 1' in stats.text
+        assert json.loads(stats.text) == {"cpu": 1}
         before = len(docker_client.calls)
         assert (await client.call_tool("docker_create_container", {})).is_error
         assert len(docker_client.calls) == before
