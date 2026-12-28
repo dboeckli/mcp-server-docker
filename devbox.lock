@@ -2,8 +2,8 @@
   "lockfile_version": "1",
   "packages": {
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
-      "last_modified": "2026-12-17T07:46:21Z",
-      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575?lastModified=1797493581&narHash=sha256-HMxPvn%2BE8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A%3D"
+      "last_modified": "2026-12-26T05:38:13Z",
+      "resolved": "github:NixOS/nixpkgs/dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0?lastModified=1798263493&narHash=sha256-Xzd94Vb2UCVgPn2bCJ3LAsga%2BoRiIb8%2Fd8sUdNqcZNY%3D"
     },
     "nodejs@26.15.1": {
       "last_modified": "2026-12-24T13:03:40Z",
@@ -45,8 +45,8 @@
       }
     },
     "taplo@0.10.0": {
-      "last_modified": "2026-12-17T07:46:21Z",
-      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#taplo",
+      "last_modified": "2026-12-26T05:38:13Z",
+      "resolved": "github:NixOS/nixpkgs/dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0#taplo",
       "source": "devbox-search",
       "version": "0.10.0",
       "systems": {
@@ -54,21 +54,21 @@
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/2k3qadqixn3z7fisp0qqq85j67qc7i6c-taplo-0.10.0",
+              "path": "/nix/store/yc04zl3krh34ykl3vk6d9n0l4v8qivij-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/2k3qadqixn3z7fisp0qqq85j67qc7i6c-taplo-0.10.0"
+          "store_path": "/nix/store/yc04zl3krh34ykl3vk6d9n0l4v8qivij-taplo-0.10.0"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/c9b4pkqk3sy7jvklzc7h966bv1i53g43-taplo-0.10.0",
+              "path": "/nix/store/imddl6i5qarkmk9yxm94k3mr0mzqcsdq-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/c9b4pkqk3sy7jvklzc7h966bv1i53g43-taplo-0.10.0"
+          "store_path": "/nix/store/imddl6i5qarkmk9yxm94k3mr0mzqcsdq-taplo-0.10.0"
         },
         "x86_64-darwin": {
           "outputs": [
@@ -84,11 +84,11 @@
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/q4yqwy16bwx4iz6k9n88pbyj18j5imx2-taplo-0.10.0",
+              "path": "/nix/store/658d9zkhg7py8wr4h737mpaj7w5lm17l-taplo-0.10.0",
               "default": true
             }
           ],
-          "store_path": "/nix/store/q4yqwy16bwx4iz6k9n88pbyj18j5imx2-taplo-0.10.0"
+          "store_path": "/nix/store/658d9zkhg7py8wr4h737mpaj7w5lm17l-taplo-0.10.0"
         }
       }
     },
